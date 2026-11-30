@@ -1,0 +1,10 @@
+test_boundaries (__main__.RegressionTests.test_boundaries) ... ok
+test_connection_closed (__main__.RegressionTests.test_connection_closed) ... ok
+test_delete_course (__main__.RegressionTests.test_delete_course) ... ok
+test_import_isolation (__main__.RegressionTests.test_import_isolation) ... ok
+test_rollback (__main__.RegressionTests.test_rollback) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.793s
+
+OK

@@ -1,0 +1,28 @@
+PASS | GUI-01 startup and fresh database
+PASS | English-only UI ignores legacy language setting; native widget classes retained
+PASS | FR-03 Settings excluded
+PASS | Sidebar icons match six main menus; attendance subpages retained
+PASS | CM-04 credits/room validation and Add Course
+PASS | BUG-02 Add Course touching rejected; one-minute gap accepted
+PASS | CM duplicate code and cancel Add Course
+PASS | BUG-02 Modify Course rejects touching and returns to Overview
+PASS | CM-01/02/03 course grid, priority order and multiple schedules
+PASS | FR-01 reversible Completed status and task count
+PASS | FR-02 Edit Task stays in originating course
+PASS | Task delete No/Yes
+PASS | CM-05 Attendance summary in Attendance tab
+PASS | ATT-01 weekly attendance confirmation and week navigation
+PASS | NAV | Dashboard
+PASS | NAV | Course Management
+PASS | NAV | Event and Task Manager
+PASS | NAV | Schedule
+PASS | NAV | Event Management
+PASS | NAV | Attendance Management
+PASS | NAV | Attendance Log
+PASS | NAV | Weekly Attendance
+PASS | Task manager read-only
+PASS | EV-01 event modify and calendar picker
+PASS | EV-02 event delete No/Yes
+PASS | EV-03 Add Event and time picker
+PASS | BUG-01 GUI Delete Course No/Yes and related data cleanup
+PASS | GUI acceptance callback checks complete
