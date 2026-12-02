@@ -1,4 +1,5 @@
 """Event Management — Member 4."""
+import sqlite3
 import tkinter as tk
 from tkinter import messagebox
 from datetime import datetime
@@ -343,10 +344,14 @@ def build_event_page(
             if sd == ed and b <= a:
                 messagebox.showwarning("Validation", "End time must be later than start time.", parent=dialog)
                 return
-            if is_edit:
-                db.update_event(event["event_id"], nm, category_var.get(), sd, ed, a, b, location, description)
-            else:
-                db.save_event(nm, category_var.get(), sd, ed, a, b, location, description)
+            try:
+                if is_edit:
+                    db.update_event(event["event_id"], nm, category_var.get(), sd, ed, a, b, location, description)
+                else:
+                    db.save_event(nm, category_var.get(), sd, ed, a, b, location, description)
+            except (sqlite3.Error, OSError, ValueError) as exc:
+                messagebox.showerror("Save failed", str(exc), parent=dialog)
+                return
             dialog.destroy()
             render_events()
 
@@ -460,7 +465,11 @@ def build_event_page(
             ctk.CTkButton(actions, text="Modify", width=75, height=30, corner_radius=14, fg_color="#326AC1", hover_color="#244B83", command=lambda item=e: open_event_dialog(item)).pack(pady=3)
             def delete_event(item=e):
                 if messagebox.askyesno("Delete Event", f"Delete {item.get('title','this event')}?", parent=app):
-                    db.delete_event(item["event_id"])
+                    try:
+                        db.delete_event(item["event_id"])
+                    except (sqlite3.Error, OSError, ValueError) as exc:
+                        messagebox.showerror("Delete failed", str(exc), parent=app)
+                        return
                     render_events()
             ctk.CTkButton(actions, text="Delete", width=75, height=30, corner_radius=14, fg_color="#A94F59", hover_color="#8F3E48", command=delete_event).pack(pady=3)
         if shown == 0:

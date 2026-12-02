@@ -1,8 +1,11 @@
 """Attendance Management, Weekly Attendance and Attendance Log — Member 3."""
+import math
+import sqlite3
 import tkinter as tk
+from tkinter import font as tkfont, messagebox
 from datetime import date, datetime, time, timedelta
 import customtkinter as ctk
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageOps, ImageFilter, ImageTk
 from app_context import widen_scrollbar
 
 def semester_bounds(dependencies):
@@ -81,8 +84,6 @@ def scheduled_meetings(start_date, end_date, dependencies):
 
 def _molten_attendance_surface(width, height, active=False, variant=0):
     """Soft red-black liquid ribbons, rendered locally; no external assets."""
-    import math
-    from PIL import ImageFilter
     w,h = width,height
     image = Image.new("RGBA", (w,h), (15,11,13,255))
     d = ImageDraw.Draw(image)
@@ -108,8 +109,6 @@ def _molten_attendance_surface(width, height, active=False, variant=0):
 
 def _attendance_folder_navigation(parent, show_page):
     """Centered, closely spaced red-black staircase folder navigation."""
-    from PIL import ImageTk, ImageFilter, ImageColor
-    from tkinter import font as tkfont
     bg = "#FAF8F5"
     stage = ctk.CTkFrame(parent, fg_color=bg, corner_radius=0, height=252)
     stage.pack(fill="both", expand=True, padx=3, pady=3)
@@ -373,7 +372,6 @@ def page_attendance(dependencies):
 
 def _attendance_navigation_style(ctk):
     """Shared light/dark navigation style for attendance subpages."""
-    import tkinter as tk
     dark = ctk.get_appearance_mode().lower() == 'dark'
     bg, panel, line = ('#0B1220', '#182437', '#334155') if dark else ('#F3F5F8', '#FFFFFF', '#D9E1EB')
     fg, muted = ('#F1F5F9', '#B7C5D8') if dark else ('#172B43', '#52647A')
@@ -395,8 +393,6 @@ def _attendance_navigation_style(ctk):
 
 def _attendance_back_button(parent, background, command):
     """Shared liquid-red back control for both attendance subpages."""
-    from PIL import ImageTk, ImageFilter
-    from tkinter import font as tkfont
     font=tkfont.Font(family="Segoe UI",size=11,weight="bold")
     text="Back to Attendance Management"
     w=max(300,font.measure(text)+62); h=max(44,font.metrics("linespace")+22)
@@ -433,7 +429,6 @@ def _attendance_back_button(parent, background, command):
 
 
 def _attendance_subpage_header(parent, heading, subtitle, show_page, style):
-    import tkinter as tk
     _, bg, _, _, _, muted, _, _, _, label, _ = style
     label(parent, heading, 22, True, anchor='w').pack(fill='x')
     row = tk.Frame(parent, bg=bg)
@@ -454,7 +449,6 @@ def page_attendance_log(dependencies):
 
     p = scroll_page()
     widen_scrollbar(p)
-    import tkinter as tk
     style = _attendance_navigation_style(ctk)
     heading = tk.Frame(p, bg=style[1])
     heading.pack(fill='x', padx=4, pady=4)
@@ -670,9 +664,6 @@ def _wa_slots(meetings):
 
 def page_weekly_attendance(dependencies):
     """Weekly attendance: five-day start-slot timetable, read/write on due cards only."""
-    import tkinter as tk
-    from tkinter import messagebox
-    import sqlite3
 
     db, ctk = dependencies['db'], dependencies['ctk']
     clock = dependencies['datetime']
