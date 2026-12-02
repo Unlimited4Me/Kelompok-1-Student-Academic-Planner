@@ -1,8 +1,33 @@
 """Course Management — Member 2. Active integrated implementation."""
 import re
+import sqlite3
 import tkinter as tk
 import customtkinter as ctk
 from PIL import Image, ImageDraw
+
+def positive_credits(value):
+    """Return a positive whole-number SKS, or None for invalid input."""
+    try:
+        if not value.isdigit():
+            return None
+        credits = int(value)
+        return credits if credits > 0 else None
+    except (AttributeError, TypeError, ValueError):
+        return None
+
+
+def count_remaining_tasks(tasks):
+    """Count Not Started tasks recursively, without copying the task list."""
+    def count_range(start, end):
+        if start == end:  # Base case: empty range.
+            return 0
+        if end - start == 1:  # Base case: one task.
+            return int(tasks[start]["status"] == "Not Started")
+        middle = (start + end) // 2
+        return count_range(start, middle) + count_range(middle, end)
+
+    return count_range(0, len(tasks))
+
 
 def _charcoal_course_card(parent, course, schedules, command):
     """Charcoal card with a soft corner light. Text remains native canvas text;
@@ -232,15 +257,21 @@ def render_course_page(context):
 
         def save_course_action():
             nm, cd, cr, lec = name.get().strip(), code.get().strip(), credits.get().strip(), lecturer.get().strip()
-            if not nm or not cd or not cr.isdigit() or int(cr) <= 0 or not lec:
+            credit_value = positive_credits(cr)
+            if not nm or not cd or credit_value is None or not lec:
                 show_warning("Validation", "Course name, course code, lecturer, and positive whole-number SKS are required.", form_win)
                 return
-            if db.course_code_exists(cd, course["course_id"] if is_edit else None):
+            try:
+                duplicate = db.course_code_exists(cd, course["course_id"] if is_edit else None)
+            except (sqlite3.Error, OSError, ValueError) as exc:
+                messagebox.showerror("Validation failed", str(exc), parent=form_win)
+                return
+            if duplicate:
                 show_warning("Duplicate code", "Course code already exists.", form_win)
                 return
 
             schedules = []
-            time_pattern = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+            time_pattern = re.compile(r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
             for _, day_menu, start_entry, end_entry, room_entry in schedule_rows:
                 day, start_time, end_time, room = day_menu.get(), start_entry.get().strip(), end_entry.get().strip(), room_entry.get().strip()
                 if not start_time or not end_time or not room:
@@ -253,7 +284,11 @@ def render_course_page(context):
                     if day == existing_day and start_time <= existing_end and end_time >= existing_start:
                         show_warning("Schedule conflict", "Two schedules in this form overlap or touch.", form_win)
                         return
-                conflicts = db.course_schedule_conflicts(day, start_time, end_time, course["course_id"] if is_edit else None)
+                try:
+                    conflicts = db.course_schedule_conflicts(day, start_time, end_time, course["course_id"] if is_edit else None)
+                except (sqlite3.Error, OSError, ValueError) as exc:
+                    messagebox.showerror("Validation failed", str(exc), parent=form_win)
+                    return
                 if conflicts:
                     show_warning("Schedule conflict", f'{conflicts[0]["course_name"]} already has a class during this time.', form_win)
                     return
@@ -263,16 +298,17 @@ def render_course_page(context):
                 return
             try:
                 if is_edit:
-                    db.update_course(course["course_id"], nm, cd, int(cr), lec, priority.get(), schedules, "")
+                    db.update_course(course["course_id"], nm, cd, credit_value, lec, priority.get(), schedules, "")
                 else:
-                    db.save_course(nm, cd, int(cr), lec, priority.get(), schedules, "")
-                form_win.destroy()
-                if is_edit:
-                    open_course_detail(course["course_id"])
-                else:
-                    refresh()
+                    db.save_course(nm, cd, credit_value, lec, priority.get(), schedules, "")
             except Exception as exc:
                 messagebox.showerror("Save failed", str(exc), parent=form_win)
+                return
+            form_win.destroy()
+            if is_edit:
+                open_course_detail(course["course_id"])
+            else:
+                refresh()
 
         footer = ctk.CTkFrame(form_win, fg_color="transparent")
         footer.pack(fill="x", padx=18, pady=(4, 16))
@@ -426,10 +462,11 @@ def render_course_page(context):
                         db.update_task(task["task_id"], title, course_id, due_date, due_time, description)
                     else:
                         db.save_task(title, course_id, due_date, due_time, description)
-                    task_win.destroy()
-                    render_course_tasks()
                 except Exception as exc:
                     messagebox.showerror("Save failed", str(exc), parent=task_win)
+                    return
+                task_win.destroy()
+                render_course_tasks()
 
             task_footer = ctk.CTkFrame(task_win, fg_color="transparent")
             task_footer.pack(fill="x", padx=20, pady=14)
@@ -443,7 +480,7 @@ def render_course_page(context):
                 child.destroy()
             tasks = db.get_course_tasks(course_id)
             tasks = sorted(tasks, key=lambda t: (0 if t["status"] != "Completed" else 1, t["deadline_date"] or "9999-12-31", t["deadline_time"] or "23:59", t["task_id"]))
-            remaining = sum(1 for task in tasks if task["status"] == "Not Started")
+            remaining = count_remaining_tasks(tasks)
             task_count_label.configure(text=f"{remaining} task remain")
             if not tasks:
                 ctk.CTkLabel(task_list, text="No tasks yet. Add your first task!", text_color=("#687386", "#AAB6C8")).pack(anchor="w", padx=12, pady=16)
@@ -466,15 +503,30 @@ def render_course_page(context):
                     fg_color=("#E8EDF3", "#334155") if status == "Not Started" else ("#DDF3E3", "#244B32"),
                     button_color=("#CBD5E1", "#475569") if status == "Not Started" else ("#B7E2C2", "#326B45"),
                     text_color=("#334155", "#F1F5F9"),
-                    command=lambda value, tid=task["task_id"]: (db.update_task_status(tid, value), render_course_tasks())
                 )
+
+                def update_status_action(value, task_id=task["task_id"], previous=status, menu=status_menu):
+                    try:
+                        db.update_task_status(task_id, value)
+                    except (sqlite3.Error, OSError, ValueError) as exc:
+                        # Restore the persisted status if saving fails.
+                        menu.set(previous)
+                        messagebox.showerror("Update failed", str(exc), parent=win)
+                        return
+                    render_course_tasks()
+
+                status_menu.configure(command=update_status_action)
                 status_menu.set(status)
                 status_menu.pack(pady=(0, 5))
                 button(controls, "Edit", lambda item=task: open_task_form(item), 65).pack(pady=2)
 
                 def delete_task_action(task_id=task["task_id"], task_title=task["title"]):
                     if messagebox.askyesno("Delete Task", f'Delete "{task_title}"?\n\nThis action cannot be undone.', parent=win):
-                        db.delete_task(task_id)
+                        try:
+                            db.delete_task(task_id)
+                        except (sqlite3.Error, OSError, ValueError) as exc:
+                            messagebox.showerror("Delete failed", str(exc), parent=win)
+                            return
                         render_course_tasks()
                 button(controls, "Delete", delete_task_action, 65, fg_color=("#A94F59", "#A94F59"), hover_color=("#8F3E48", "#8F3E48")).pack(pady=2)
 

@@ -3,6 +3,7 @@ Run from project root: python tests/test_gui.py
 Requires a graphical display. Message boxes are simulated to exercise Yes/No.
 """
 import sys
+import sqlite3
 import tempfile
 from datetime import date, timedelta
 from pathlib import Path
@@ -97,6 +98,8 @@ def run():
                     return w
                 w=form('Course A','A','19:00','20:00','High')
                 entry(w,'e.g. 3','0'); click(w,'Save Course'); assert warnings and not db.get_courses(); warnings.clear()
+                entry(w,'e.g. 3','²'); click(w,'Save Course'); assert warnings and not db.get_courses(); warnings.clear()
+                check('ACA-04 non-convertible digit rejected without callback exception')
                 entry(w,'e.g. 3','3'); entry(w,'Room *',''); click(w,'Save Course'); assert warnings and not db.get_courses(); warnings.clear()
                 entry(w,'Room *','R1'); click(w,'Save Course'); a=db.get_courses()[0]['course_id']
                 check('CM-04 credits/room validation and Add Course')
@@ -121,8 +124,19 @@ def run():
                 check('CM-01/02/03 course grid, priority order and multiple schedules')
                 w=detail(a); tabs=widgets(w,'CTkTabview')[0]; tabs.set('Course Agenda'); app.update(); label(w,'0 task remain'); click(w,'Add Task'); t=popup(app,'Add Task')
                 for key,val in [('Enter task name','Task A'),('YYYY-MM-DD',(today+timedelta(days=1)).isoformat()),('HH:MM','20:00')]: entry(t,key,val)
-                click(t,'Save Task'); task=db.get_course_tasks(a)[0]; tid=task['task_id']; label(w,'1 task remain')
-                menu=widgets(w,'CTkOptionMenu')[0]; menu._dropdown_callback('Completed'); app.update(); assert db.get_task(tid)['status']=='Completed'; label(w,'0 task remain')
+                entry(t,'HH:MM','9:5'); click(t,'Save Task'); assert warnings and not db.get_course_tasks(a); warnings.clear()
+                entry(t,'HH:MM','20:00'); click(t,'Save Task'); task=db.get_course_tasks(a)[0]; tid=task['task_id']; label(w,'1 task remain')
+                menu=widgets(w,'CTkOptionMenu')[0]
+                with patch.object(db,'update_task_status',side_effect=sqlite3.OperationalError('simulated failure')):
+                    menu._dropdown_callback('Completed'); app.update()
+                    assert len(errors)==1 and not callback_errors and menu.get()=='Not Started'
+                    assert db.get_task(tid)['status']=='Not Started'; errors.clear()
+                decisions['yes']=True
+                with patch.object(db,'delete_task',side_effect=sqlite3.OperationalError('simulated failure')):
+                    by_text(w,'Delete').invoke(); app.update()
+                    assert len(errors)==1 and not callback_errors and db.get_task(tid); errors.clear()
+                check('ACA-07 task status and deletion failures handled')
+                menu._dropdown_callback('Completed'); app.update(); assert db.get_task(tid)['status']=='Completed'; label(w,'0 task remain')
                 menu=widgets(w,'CTkOptionMenu')[0]; assert menu.get()=='Completed'; menu._dropdown_callback('Not Started'); app.update(); assert db.get_task(tid)['status']=='Not Started'; label(w,'1 task remain')
                 check('FR-01 reversible Completed status and task count')
                 click(w,'Edit'); t=popup(app,'Edit Task'); assert not widgets(t,'CTkOptionMenu'); entry(t,'Enter task name','Edited A'); click(t,'Save Changes'); assert db.get_task(tid)['course_id']==a and db.get_task(tid)['title']=='Edited A'
@@ -148,13 +162,26 @@ def run():
                 check('Task manager read-only')
                 main.show_page('Event Management'); app.update(); click(main.content,'Modify'); t=popup(app,'Modify Event'); entry(t,'Enter event name','Edited Event')
                 # Open a calendar widget then select its initial date; no date change needed.
-                date_btn=by_text(t,main.fmt_date(today.isoformat())); date_btn.invoke(); app.update(); cal=next(x for x in walk(app) if type(x).__name__ in ('CTkToplevel','Toplevel') and any(type(y).__name__=='Calendar' for y in walk(x))); click(cal,'Select Date'); click(t,'Save Events'); assert db.get_event(ev)['title']=='Edited Event'
+                date_btn=by_text(t,main.fmt_date(today.isoformat())); date_btn.invoke(); app.update(); cal=next(x for x in walk(app) if type(x).__name__ in ('CTkToplevel','Toplevel') and any(type(y).__name__=='Calendar' for y in walk(x))); click(cal,'Select Date')
+                with patch.object(db,'update_event',side_effect=sqlite3.OperationalError('simulated failure')):
+                    by_text(t,'Save Events').invoke(); app.update()
+                    assert len(errors)==1 and not callback_errors and db.get_event(ev)['title']=='Demo Event'; errors.clear()
+                click(t,'Save Events'); assert db.get_event(ev)['title']=='Edited Event'
                 check('EV-01 event modify and calendar picker')
+                decisions['yes']=True
+                with patch.object(db,'delete_event',side_effect=sqlite3.OperationalError('simulated failure')):
+                    by_text(main.content,'Delete').invoke(); app.update()
+                    assert len(errors)==1 and not callback_errors and db.get_event(ev); errors.clear()
                 decisions['yes']=False; click(main.content,'Delete'); assert db.get_event(ev); decisions['yes']=True; click(main.content,'Delete'); assert not db.get_event(ev)
                 check('EV-02 event delete No/Yes')
                 # Add event through real canvas event and time picker.
                 canvas=next(x for x in walk(main.content) if getattr(x,'_event_filter_label',None)=='+ Add Event'); canvas.event_generate('<Button-1>',x=10,y=10); app.update(); t=popup(app,'Create New Event'); entry(t,'Enter event name','New Event'); entry(t,'Enter event location','R1')
-                times=[x for x in widgets(t,'CTkButton') if x.cget('text')=='00:00']; times[-1].invoke(); app.update(); picker=popup(app,'Choose Time'); click(picker,'01'); click(picker,'Select'); click(t,'Save Events'); assert any(x['title']=='New Event' for x in db.get_events())
+                times=[x for x in widgets(t,'CTkButton') if x.cget('text')=='00:00']; times[-1].invoke(); app.update(); picker=popup(app,'Choose Time'); click(picker,'01'); click(picker,'Select')
+                with patch.object(db,'save_event',side_effect=sqlite3.OperationalError('simulated failure')):
+                    by_text(t,'Save Events').invoke(); app.update()
+                    assert len(errors)==1 and not callback_errors and not any(x['title']=='New Event' for x in db.get_events()); errors.clear()
+                click(t,'Save Events'); assert any(x['title']=='New Event' for x in db.get_events())
+                check('ACA-06 event add, modify and delete failures handled')
                 check('EV-03 Add Event and time picker')
                 main.show_page('Course Management'); app.update(); w=detail(a); decisions['yes']=False; click(w,'Delete Course'); assert db.get_course(a); decisions['yes']=True; click(w,'Delete Course'); assert not db.get_course(a) and not db.get_course_tasks(a) and not db.get_course_schedules(a) and not db.get_attendance(a); assert db.get_course(b) and db.get_task(tb) and db.get_events()
                 check('BUG-01 GUI Delete Course No/Yes and related data cleanup')

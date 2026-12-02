@@ -52,8 +52,7 @@ def fmt_date(value):
 
 def date_input_ok(value):
     try:
-        date.fromisoformat(value)
-        return True
+        return date.fromisoformat(value).isoformat() == value
     except (ValueError, TypeError):
         return False
 
@@ -63,8 +62,7 @@ def time_input_ok(value, optional=False):
         return True
 
     try:
-        datetime.strptime(value, "%H:%M")
-        return True
+        return datetime.strptime(value, "%H:%M").strftime("%H:%M") == value
     except (ValueError, TypeError):
         return False
 
