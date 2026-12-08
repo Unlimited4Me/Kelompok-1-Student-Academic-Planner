@@ -6,29 +6,41 @@ import db_manager as db
 from app_context import widen_scrollbar
 
 
+# Pastel theme palette:
+# F2C9D1 rose | CBC7D6 lavender | D0F2F2 aqua | F5F5F5 white-smoke
+# F2ECD3 cream | F2DDBF peach | F5C1CE pink | D4EBD1 mint
 WARNA = {
-    "bg": "#FAF8F5",
+    "bg": "#F5F5F5",
     "kartu": "#FFFFFF",
-    "garis": "#D9D9D9",
-    "border": "#E4DAD2",
-    "teks": "#111111",
-    "teks_abu": "#6B6B6B",
-    "past": "#8A8A8A",
-    "ongoing": "#2EAD4B",
-    "upcoming": "#D62828",
-    "aksen": "#722F37",
+    "garis": "#E3E0EA",
+    "border": "#DDD9E5",
+    "teks": "#3F3A4A",
+    "teks_abu": "#6E6879",
+    "past": "#4F4A6A",
+    "ongoing": "#3F6B3A",
+    "upcoming": "#2F6F73",
+    "aksen": "#7A3F52",
 }
 
 WARNA_PRIORITAS = {
-    "high": ("#F6B8B8", "#C62828"),
-    "medium": ("#FBE2A8", "#9A6500"),
-    "low": ("#C9EBCF", "#1E7B34"),
+    "high": ("#F5C1CE", "#8E3A4F"),
+    "medium": ("#F2DDBF", "#7F5A1E"),
+    "low": ("#D4EBD1", "#3F6B3A"),
 }
 
+# Status text colours (kept for compatibility).
 WARNA_STATUS = {
     "Past": WARNA["past"],
     "On Going": WARNA["ongoing"],
     "Upcoming": WARNA["upcoming"],
+}
+
+# Status cards (pill background, text): Past = lavender, On Going = mint,
+# Upcoming = aqua. event_page.py / attendance_page.py use the same colours.
+WARNA_STATUS_KARTU = {
+    "Past": ("#CBC7D6", "#4F4A6A"),
+    "On Going": ("#D4EBD1", "#3F6B3A"),
+    "Upcoming": ("#D0F2F2", "#2F6F73"),
 }
 
 FONT_SANS = "Segoe UI"
@@ -191,8 +203,8 @@ class DashboardPage:
             height=tinggi,
             fg_color="transparent",
             corner_radius=0,
-            scrollbar_button_color="#2B2B2B",
-            scrollbar_button_hover_color="#4A4A4A"
+            scrollbar_button_color="#CBC7D6",
+            scrollbar_button_hover_color="#B5AFC5"
         )
         widen_scrollbar(area, True)
         area.pack(fill="x", padx=24, pady=(0, 8))
@@ -256,13 +268,13 @@ class DashboardPage:
             text_color=WARNA["teks_abu"]
         ).pack(anchor="w")
 
-        banner = ctk.CTkFrame(self.header, fg_color="#722F37", corner_radius=12)
+        banner = ctk.CTkFrame(self.header, fg_color="#F2C9D1", corner_radius=12)
         banner.pack(fill="x", pady=(14, 0))
         self.greeting_label = ctk.CTkLabel(
             banner,
             text="",
             font=(FONT_SANS, 22, "bold"),
-            text_color="#FFFFFF"
+            text_color=WARNA["teks"]
         )
         self.greeting_label.pack(anchor="w", padx=16, pady=(10, 0))
 
@@ -270,7 +282,7 @@ class DashboardPage:
             banner,
             text="Here's your academic activity at a glance.",
             font=(FONT_SANS, 13),
-            text_color="#F8E9DF"
+            text_color="#6B4B57"
         ).pack(anchor="w", padx=16, pady=(0, 12))
 
         # Today's Schedule
@@ -309,8 +321,8 @@ class DashboardPage:
             height=150,
             corner_radius=14,
             border_width=1,
-            border_color="#DCC79E",
-            fg_color="#F8F0DF"
+            border_color="#E5DCBB",
+            fg_color="#F2ECD3"
         )
         kartu.pack(side="left", padx=(0, 14), pady=6)
         kartu.pack_propagate(True)
@@ -382,13 +394,13 @@ class DashboardPage:
     def buat_kartu_event(self, parent, event):
         """Read-only event card: compact date tile, title, location and time."""
         kartu = ctk.CTkFrame(parent, width=322, height=1, corner_radius=14,
-                             border_width=1, border_color="#DDBFC5", fg_color="#F6E8EB")
+                             border_width=1, border_color="#E5B2BD", fg_color="#F2C9D1")
         kartu.pack(side="left", padx=(0, 14), pady=4, anchor="n")
         kartu.pack_propagate(True)
         ctk.CTkFrame(kartu, width=4, height=1, corner_radius=2,
-                     fg_color="#722F37").pack(side="left", fill="y", padx=(8, 0), pady=9)
+                     fg_color="#B9707F").pack(side="left", fill="y", padx=(8, 0), pady=9)
         date_tile = ctk.CTkFrame(kartu, width=72, height=1, corner_radius=10,
-                                fg_color="#FFF8F5", border_width=1, border_color="#E8D2D3")
+                                fg_color="#FFFFFF", border_width=1, border_color="#E5B2BD")
         date_tile.pack(side="left", padx=(8, 0), pady=8, fill="y")
         raw = event.get("start_date") or ""
         try:
@@ -402,13 +414,13 @@ class DashboardPage:
         month = start.strftime("%b") if start else "Date"
         day = start.strftime("%d") if start else "–"
         ctk.CTkLabel(date_tile, text=month, width=72, height=1,
-                     font=(FONT_SANS, 12, "bold"), text_color="#722F37").pack(padx=2,pady=(5,0))
+                     font=(FONT_SANS, 12, "bold"), text_color="#7A3F52").pack(padx=2,pady=(5,0))
         ctk.CTkLabel(date_tile, text=day, width=72, height=1,
-                     font=(FONT_SANS, 26, "bold"), text_color="#722F37").pack(padx=2,pady=(0,5))
+                     font=(FONT_SANS, 26, "bold"), text_color="#7A3F52").pack(padx=2,pady=(0,5))
         if start and end and end != start:
             suffix = end.strftime("%d %b %Y" if end.year != start.year else "%d %b")
             ctk.CTkLabel(date_tile, text="– "+suffix, width=72, height=1, wraplength=74,
-                         font=(FONT_SANS, 10), text_color="#722F37").pack(padx=2,pady=(0,5))
+                         font=(FONT_SANS, 10), text_color="#7A3F52").pack(padx=2,pady=(0,5))
         isi = ctk.CTkFrame(kartu, fg_color="transparent")
         isi.pack(side="left", fill="both", expand=True, padx=(10,12), pady=9)
         ctk.CTkLabel(isi, text=event.get("title") or "Event", width=220, height=1,
@@ -418,7 +430,7 @@ class DashboardPage:
             row = ctk.CTkFrame(isi, fg_color="transparent")
             row.pack(anchor="w",fill="x",pady=(0,1))
             ctk.CTkLabel(row,text=icon,width=17,height=1,font=(FONT_SANS,12,"bold"),
-                         text_color="#722F37").pack(side="left",anchor="n")
+                         text_color="#7A3F52").pack(side="left",anchor="n")
             ctk.CTkLabel(row,text=value,wraplength=202,height=1,justify="left",anchor="w",
                          font=(FONT_SANS,12),text_color=WARNA["teks"]).pack(side="left",anchor="n",padx=(3,0))
         info_row("⌖", event.get("location") or "Location TBA")
@@ -488,13 +500,18 @@ class DashboardPage:
                 anchor="w"
             ).grid(row=1, column=0, sticky="w")
 
+            pill_bg, pill_fg = WARNA_STATUS_KARTU.get(
+                jadwal["status"], ("#CBC7D6", WARNA["teks"])
+            )
             ctk.CTkLabel(
                 baris,
                 text=jadwal["status"],
                 font=(FONT_SANS, 12, "bold"),
-                text_color=WARNA_STATUS.get(
-                    jadwal["status"], WARNA["teks"]
-                )
+                text_color=pill_fg,
+                fg_color=pill_bg,
+                corner_radius=12,
+                width=96,
+                height=26
             ).grid(row=0, column=1, rowspan=2, sticky="e")
 
     # Menampilkan tugas
@@ -554,7 +571,7 @@ class DashboardPage:
         except Exception:
             pass
 
-    # Mengambil dan menampilkan semua data
+    # Mengambil dan menampilkan semua data dan memperbarui tampilan
     def refresh(self):
 
         data = DashboardData()

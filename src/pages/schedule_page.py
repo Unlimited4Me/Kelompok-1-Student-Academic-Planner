@@ -12,12 +12,15 @@ def render_schedule_page(content, page_header):
     p.pack(fill="both", expand=True, padx=18, pady=5)
     page_header(p, "Schedule", "Weekly timetable from Course Management.")
     monday = date.today() - timedelta(days=date.today().weekday())
-    # Modern Vibrant: Monday through Friday (header top, header base, class fill).
-    day_palette = [("#F17A79", "#C23E49", "#FFBDBD"),
-                   ("#659FF1", "#326AC1", "#B8D5FF"),
-                   ("#55BF99", "#208568", "#A9E6D1"),
-                   ("#A58AF2", "#7250C4", "#D6C5FF"),
-                   ("#F2B65F", "#C17D24", "#FFDBA3")]
+    # Pastel theme: Monday through Friday (header top, header base, class fill).
+    # Header base = pastel palette colour; header top = same colour tinted lighter;
+    # class fill = the same hue 2-3 tones DEEPER, so row 1 (day header) is always
+    # lighter than every class row below it.
+    day_palette = [("#F8E1E6", "#F2C9D1", "#EAA8B5"),   # Monday    (rose)
+                   ("#E2E0E8", "#CBC7D6", "#B5AFC5"),   # Tuesday   (lavender)
+                   ("#E5F8F8", "#D0F2F2", "#B0E9E9"),   # Wednesday (aqua)
+                   ("#E7F4E6", "#D4EBD1", "#B9DFB5"),   # Thursday  (mint)
+                   ("#F8ECDC", "#F2DDBF", "#EBCB9D")]   # Friday    (peach)
     rows = []
     for s in db.get_all_course_schedules():
         try:
@@ -36,8 +39,8 @@ def render_schedule_page(content, page_header):
     span = axis_end-axis_start
     min_height = int(header + span * 0.90 + 24)
     dark = ctk.get_appearance_mode() == "Dark"
-    bg = "#182437" if dark else "#F8F9FB"
-    ink = "#E5E7EB" if dark else "#202020"
+    bg = "#182437" if dark else "#F5F5F5"
+    ink = "#E5E7EB" if dark else "#3F3A4A"
     holder = ctk.CTkFrame(p, fg_color="transparent")
     holder.pack(fill="both", expand=True, padx=5, pady=(2, 5))
     canvas = tk.Canvas(holder, height=1, bg=bg, highlightthickness=0)
@@ -66,12 +69,12 @@ def render_schedule_page(content, page_header):
         bottom=header+(axis_end-axis_start)*scale
         for i, day in enumerate(WEEKDAYS):
             x=left+i*col
-            canvas.create_line(x,0,x,bottom,fill="#475569" if dark else "#C9CFD7")
+            canvas.create_line(x,0,x,bottom,fill="#475569" if dark else "#DAD7E3")
             # Day-based satin gradient, clipped to rounded header.
             top, low, _ = day_palette[i]
             rgb1 = tuple(int(top[k:k+2], 16) for k in (1,3,5))
             rgb2 = tuple(int(low[k:k+2], 16) for k in (1,3,5))
-            rounded(x+5,5,x+col-3,43,8,"#8190A0" if dark else "#B6BBC2")
+            rounded(x+5,5,x+col-3,43,8,"#8190A0" if dark else "#D8D2DC")
             rounded(x+3,2,x+col-5,39,8,low,"#FFFFFF",2)
             import math
             for yy in range(4,38):
@@ -82,13 +85,13 @@ def render_schedule_page(content, page_header):
                 canvas.create_line(x+5+inset, yy, x+col-7-inset, yy, fill=shade)
             canvas.create_line(x+13,5,x+col-15,5,fill="#FFFFFF")
             d=monday+timedelta(days=i)
-            canvas.create_text(x+col/2,20,text=f"{day}  {d.day:02d}",font=("Segoe UI",13,"bold"),fill="#FFFFFF" if i != 4 else "#382407",justify="center")
+            canvas.create_text(x+col/2,20,text=f"{day}  {d.day:02d}",font=("Segoe UI",13,"bold"),fill="#3F3A4A",justify="center")
         for minute in range(axis_start,axis_end+1):
             offset=minute-axis_start
             if offset%40==0 or offset%20==0:
                 y=header+offset*scale
                 major=offset%40==0
-                canvas.create_line(0 if major else left-12,y,w,y,fill=("#526176" if dark else "#C5CCD5") if major else ("#344256" if dark else "#E7EAF0"),width=1 if major else 0.6)
+                canvas.create_line(0 if major else left-12,y,w,y,fill=("#526176" if dark else "#D6D2DF") if major else ("#344256" if dark else "#E9E6EE"),width=1 if major else 0.6)
                 if major:
                     canvas.create_text(left-8,y+2,text=f"{minute//60:02d}:{minute%60:02d}",anchor="ne",font=("Segoe UI",11),fill=ink)
         # All meetings on the same weekday share its color.
@@ -99,7 +102,7 @@ def render_schedule_page(content, page_header):
             y2=header+(b-axis_start)*scale
             x1,x2=x+4,x+col-5
             if y2-y>8:
-                rounded(x1+2,y+4,x2+2,y2,9,"#A6A6A6")
+                rounded(x1+2,y+4,x2+2,y2,9,"#A6A6A6" if dark else "#D5CFDB")
                 rounded(x1,y+2,x2,y2-3,9,day_palette[day_index][2],"#FFFFFF",3)
             # Fit text to the real card height, centering the information block.
             available = y2-y-7
@@ -110,7 +113,7 @@ def render_schedule_page(content, page_header):
             for size in (14, 13, 12, 11, 10, 9, 8):
                 fonts = [("Segoe UI", size, "bold"), ("Segoe UI", size), ("Segoe UI", size)]
                 ids = [canvas.create_text(x1+7, 0, text=line, anchor="nw", width=text_width,
-                       font=font, fill="#202938") for line,font in zip(lines,fonts)]
+                       font=font, fill="#3F3A4A") for line,font in zip(lines,fonts)]
                 heights = [canvas.bbox(item)[3]-canvas.bbox(item)[1] for item in ids]
                 if sum(heights) <= available:
                     chosen = (ids, heights)
@@ -124,7 +127,7 @@ def render_schedule_page(content, page_header):
                     while line and font.measure(line) > text_width:
                         line = line[:-1]
                     item = canvas.create_text(x1+7, 0, text=line, anchor="nw",
-                                              font=("Segoe UI",8,weight), fill="#202938")
+                                              font=("Segoe UI",8,weight), fill="#3F3A4A")
                     bounds = canvas.bbox(item)
                     ht = bounds[3]-bounds[1] if bounds else 0
                     if sum(heights)+ht > available:

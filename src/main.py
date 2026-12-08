@@ -168,12 +168,12 @@ def show_page(name):
         nav_button.configure(
             text=f"{NAV_ICONS[nav_name]}    {nav_name}",
             fg_color=(
-                "#722F37"
+                "#d4c8ed"
                 if nav_name == active_menu
                 else "transparent"
             ),
             text_color=(
-                "#FFFFFF"
+                "#2A2A2A"
                 if nav_name == active_menu
                 else ("#526174", "#CBD5E1")
             )
@@ -246,7 +246,7 @@ def create_app():
         sidebar,
         text="Student Planner",
         font=("Segoe UI", 17, "bold"),
-        text_color="#722F37"
+        text_color="#724F7B"
     ).pack(
         anchor="w",
         padx=18,
@@ -257,7 +257,7 @@ def create_app():
         sidebar,
         text="YOUR ACADEMIC WORKSPACE",
         font=("Segoe UI", 11),
-        text_color="#987331"
+        text_color="#9C6998"
     ).pack(
         anchor="w",
         padx=18,
@@ -349,8 +349,8 @@ def create_app():
             corner_radius=10,
             font=("Segoe UI", 15, "bold"),
             fg_color="transparent",
-            text_color=("#526174", "#CBD5E1"),
-            hover_color="#A35A63"
+            text_color=("#888A8C", "#CBD5E1"),
+            hover_color="#C391BB"
         )
 
         nav_button.pack(

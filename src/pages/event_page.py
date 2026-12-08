@@ -7,7 +7,16 @@ import customtkinter as ctk
 from tkcalendar import Calendar
 from PIL import Image, ImageDraw
 
-def _event_liquid_button(parent, text, accent, dark_color, command, selected=False, width=170, height=48, background="#FAF8F5"):
+# Pastel picker-button style (date / time buttons inside the dialog).
+_PICK_BTN = dict(fg_color=("#E3E1EB", "#1F6AA5"), hover_color=("#CBC7D6", "#144870"),
+                 text_color=("#3F3A4A", "#DCE4EE"))
+# Status cards (background, text) - same colours as the dashboard status cards.
+_STATUS_CARD = {"Past": ("#CBC7D6", "#4F4A6A"),
+                "On Going": ("#D4EBD1", "#3F6B3A"),
+                "Upcoming": ("#D0F2F2", "#2F6F73")}
+
+
+def _event_liquid_button(parent, text, accent, dark_color, command, selected=False, width=170, height=48, background="#F5F5F5"):
     """Outline when inactive; locally rendered dark liquid when selected."""
     from PIL import ImageTk, ImageColor, ImageFilter
     from tkinter import font as tkfont
@@ -20,6 +29,10 @@ def _event_liquid_button(parent, text, accent, dark_color, command, selected=Fal
     font = tkfont.Font(family="Segoe UI", size=11, weight="bold")
     rgb = ImageColor.getrgb(accent)
     base = ImageColor.getrgb(dark_color)
+    # accent = pastel fill colour, dark_color = deep text colour of the same hue.
+    edge = "#%02x%02x%02x" % tuple(round(rgb[i]*.65+base[i]*.35) for i in range(3))
+    tint = tuple(round(255*.55+rgb[i]*.45) for i in range(3))
+    wave = tuple(round(rgb[i]*.80+base[i]*.20) for i in range(3))
     cache = {}
     def draw(event=None):
         w = max(1, cv.winfo_width())
@@ -36,22 +49,22 @@ def _event_liquid_button(parent, text, accent, dark_color, command, selected=Fal
             ImageDraw.Draw(mask).rounded_rectangle(bounds,radius=radius,fill=255)
             if active:
                 shadow=mask.filter(ImageFilter.GaussianBlur(2*S)).point(lambda v:int(v*.17))
-                layer=Image.new("RGBA",(W,H),accent); layer.putalpha(shadow); img.alpha_composite(layer)
+                layer=Image.new("RGBA",(W,H),edge); layer.putalpha(shadow); img.alpha_composite(layer)
                 surface=Image.new("RGBA",(W,H)); d=ImageDraw.Draw(surface)
                 for y in range(H):
-                    t=y/max(1,H-1); a=(15,14,19)
-                    d.line((0,y,W,y), fill=tuple(round(a[i]*(1-t)+base[i]*t) for i in range(3))+(255,))
+                    t=y/max(1,H-1); a=tint
+                    d.line((0,y,W,y), fill=tuple(round(a[i]*(1-t)+rgb[i]*t) for i in range(3))+(255,))
                 waves=Image.new("RGBA",(W,H)); wd=ImageDraw.Draw(waves)
-                for offset,thick,opacity in [(0,.18,110),(.075,.08,160),(.12,.025,195)]:
+                for offset,thick,opacity in [(0,.18,70),(.075,.08,110),(.12,.025,140)]:
                     pts=[(x,H*(.92+offset-.23*math.sin(x/max(1,W)*math.pi*1.75+.5)-.1*math.sin(x/max(1,W)*math.pi*2.8))) for x in range(0,W+4,4)]
-                    wd.line(pts,fill=rgb+(opacity,),width=max(1,int(H*thick)),joint="curve")
+                    wd.line(pts,fill=wave+(opacity,),width=max(1,int(H*thick)),joint="curve")
                 surface=Image.alpha_composite(surface,waves.filter(ImageFilter.GaussianBlur(.75*S)))
-                if hover: surface=Image.alpha_composite(surface,Image.new("RGBA",(W,H),rgb+(30,)))
+                if hover: surface=Image.alpha_composite(surface,Image.new("RGBA",(W,H),(255,255,255,45)))
                 surface.putalpha(mask); img.alpha_composite(surface)
             else:
-                fill=tuple(round(255*(.91 if hover else 1)+v*(.09 if hover else 0)) for v in rgb)
+                fill=tuple(round(255*(.5 if hover else 1)+v*(.5 if hover else 0)) for v in rgb)
                 layer=Image.new("RGBA",(W,H),fill+(255,)); layer.putalpha(mask); img.alpha_composite(layer)
-            ImageDraw.Draw(img).rounded_rectangle(bounds,radius=radius,outline=accent,width=(2 if hover or active else 1)*S)
+            ImageDraw.Draw(img).rounded_rectangle(bounds,radius=radius,outline=edge,width=(2 if hover or active else 1)*S)
             if len(cache)>16: cache.clear()
             cache[key]=ImageTk.PhotoImage(img.resize((w,h),Image.Resampling.LANCZOS))
         cv.delete("all"); cv.create_image(0,0,anchor="nw",image=cache[key]); cv._event_photo=cache[key]
@@ -60,7 +73,7 @@ def _event_liquid_button(parent, text, accent, dark_color, command, selected=Fal
         # Keep labels legible at minimum window width.
         font.configure(size=11)
         while font.measure(caption)>w-16 and font.cget("size")>8: font.configure(size=font.cget("size")-1)
-        cv.create_text(w/2,h/2-1,text=caption,font=font,fill="#FFF7F2" if state["selected"] else dark_color)
+        cv.create_text(w/2,h/2-1,text=caption,font=font,fill=dark_color)
     def set_selected(value):
         state["selected"]=bool(value); draw()
     cv.set_selected=set_selected
@@ -100,14 +113,15 @@ def build_event_page(
     active_filter = {"value": "All"}
     filter_buttons = {}
     filter_colors = {
-        "All": ("#3879D9", "#0C1E39"),
-        "Official": ("#9A59D1", "#281538"),
-        "Personal": ("#35A675", "#0C2D23"),
-        "Past Event": ("#8D98A5", "#25292F"),
+        # (pastel fill, deep text colour)
+        "All": ("#F5C1CE", "#7A3F52"),
+        "Official": ("#F2DDBF", "#7F5A1E"),
+        "Personal": ("#D4EBD1", "#3F6B3A"),
+        "Past Event": ("#CBC7D6", "#4F4A6A"),
     }
     # Resolve the surrounding CTk surface so canvas edges blend with the page.
     surface = p._apply_appearance_mode(p.cget("fg_color"))
-    if surface == "transparent": surface = "#FAF8F5"
+    if surface == "transparent": surface = "#F5F5F5"
     tiles = ctk.CTkFrame(filter_area, fg_color="transparent")
     tiles.pack(fill="x", padx=8, pady=(0, 2))
     for i, (key, (accent, dark_color)) in enumerate(filter_colors.items()):
@@ -119,7 +133,7 @@ def build_event_page(
         tile.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 6, 0 if i == 3 else 6))
         filter_buttons[key] = tile
 
-    add_button = _event_liquid_button(p, "+ Add Event", "#D09B43", "#38230D",
+    add_button = _event_liquid_button(p, "+ Add Event", "#F2C9D1", "#7A3F52",
                                      lambda: open_event_dialog(), selected=True,
                                      width=176, height=46, background=surface)
     add_button.pack(anchor="w", padx=8, pady=(10, 22))
@@ -157,11 +171,12 @@ def build_event_page(
             current = datetime.now()
         cal = Calendar(
             popup, selectmode="day", year=current.year, month=current.month, day=current.day,
-            date_pattern="yyyy-mm-dd", background="#1F6AA5", foreground="white",
-            bordercolor="#1F6AA5", headersbackground="#1F6AA5", headersforeground="white",
-            selectbackground="#2563EB", selectforeground="white", normalbackground="#1F6AA5",
-            normalforeground="white", weekendbackground="#174D78", weekendforeground="white",
-            othermonthbackground="#153B5B", othermonthforeground="#AFC8DF",
+            date_pattern="yyyy-mm-dd", background="#CBC7D6", foreground="#3F3A4A",
+            bordercolor="#CBC7D6", headersbackground="#DAD7E3", headersforeground="#3F3A4A",
+            selectbackground="#F5C1CE", selectforeground="#7A3F52", normalbackground="#F5F5F5",
+            normalforeground="#3F3A4A", weekendbackground="#F2ECD3", weekendforeground="#7F5A1E",
+            othermonthbackground="#E3E1EB", othermonthforeground="#8F89A6",
+            othermonthwebackground="#E3E1EB", othermonthweforeground="#8F89A6",
         )
         cal.pack(padx=10, pady=10, fill="both", expand=True)
         def choose():
@@ -170,7 +185,7 @@ def build_event_page(
                 date_var.set(selected.strftime("%Y-%m-%d"))
                 date_button.configure(text=fmt_date(date_var.get()))
             popup.destroy()
-        ctk.CTkButton(popup, text="Select Date", command=choose, fg_color="#2563EB", hover_color="#1D4ED8").pack(pady=(0, 10))
+        ctk.CTkButton(popup, text="Select Date", command=choose, fg_color="#F5C1CE", hover_color="#EFA9BB", text_color="#7A3F52").pack(pady=(0, 10))
         popup.update_idletasks()
         w, h = 300, 300
         x = date_button.winfo_rootx()
@@ -189,7 +204,7 @@ def build_event_page(
         dialog.minsize(640, 680)
         dialog.transient(app)
         dialog.grab_set()
-        dialog.configure(fg_color=("#F3F5F8", "#111827"))
+        dialog.configure(fg_color=("#F5F5F5", "#111827"))
 
         outer = ctk.CTkFrame(dialog, corner_radius=16, fg_color=("#FFFFFF", "#182437"))
         outer.pack(fill="both", expand=True, padx=18, pady=(18, 24))
@@ -219,12 +234,12 @@ def build_event_page(
             for value, btn in category_buttons.items():
                 selected = category_var.get() == value
                 btn.configure(
-                    fg_color=(("#7250C4" if value == "Official" else "#208568") if selected else ("#E8EDF5", "#344256")),
-                    hover_color=("#7250C4" if value == "Official" else "#208568"),
-                    text_color="white" if selected else ("#263447", "#E2E8F0"),
+                    fg_color=(("#F2DDBF" if value == "Official" else "#D4EBD1") if selected else ("#E3E1EB", "#344256")),
+                    hover_color=("#EBCB9D" if value == "Official" else "#B9DFB5"),
+                    text_color="#3F3A4A" if selected else ("#3F3A4A", "#E2E8F0"),
                     text=("✓ " if selected else "") + value,
                     border_width=(2 if selected else 0),
-                    border_color="#DCECF8",
+                    border_color="#C98494",
                 )
         def category_choice(value):
             btn = ctk.CTkButton(
@@ -240,9 +255,9 @@ def build_event_page(
         field_label("Date * (multi-day events supported)")
         date_row = ctk.CTkFrame(outer, fg_color="transparent")
         date_row.pack(fill="x", padx=20)
-        start_date_btn = ctk.CTkButton(date_row, text=fmt_date(start_var.get()), width=210, height=32, command=lambda: open_calendar(start_var, start_date_btn, dialog))
+        start_date_btn = ctk.CTkButton(date_row, text=fmt_date(start_var.get()), width=210, height=32, **_PICK_BTN, command=lambda: open_calendar(start_var, start_date_btn, dialog))
         start_date_btn.pack(side="left", padx=(0, 8))
-        end_date_btn = ctk.CTkButton(date_row, text=fmt_date(end_var.get()), width=210, height=32, command=lambda: open_calendar(end_var, end_date_btn, dialog))
+        end_date_btn = ctk.CTkButton(date_row, text=fmt_date(end_var.get()), width=210, height=32, **_PICK_BTN, command=lambda: open_calendar(end_var, end_date_btn, dialog))
         end_date_btn.pack(side="left")
 
         def time_picker(time_var, time_button):
@@ -269,29 +284,30 @@ def build_event_page(
             choices.grid_columnconfigure((0, 1), weight=1)
             hour_buttons = {}
             minute_buttons = {}
-            normal_color = "#344256"
-            selected_color = "#1677C8"
+            normal_color = ("#E3E1EB", "#344256")
+            selected_color = ("#F5C1CE", "#1677C8")
+            pick_text = ("#3F3A4A", "#DCE4EE")
             def set_choice(var, value, button_map):
                 var.set(value)
                 for button_value, button in button_map.items():
                     is_selected = button_value == value
                     button.configure(
                         fg_color=selected_color if is_selected else normal_color,
-                        hover_color=selected_color if is_selected else "#42536B",
+                        hover_color=selected_color if is_selected else ("#CBC7D6", "#42536B"),
                         border_width=2 if is_selected else 0,
-                        border_color="#B9E2FF"
+                        border_color=("#C98494", "#B9E2FF")
                     )
             for h in range(24):
                 val = f"{h:02d}"
                 button = ctk.CTkButton(hour_list, text=val, width=70, height=30, corner_radius=6,
-                    fg_color=normal_color, hover_color="#42536B", border_width=0,
+                    fg_color=normal_color, hover_color=("#CBC7D6", "#42536B"), border_width=0, text_color=pick_text,
                     command=lambda v=val: set_choice(hour_var, v, hour_buttons))
                 hour_buttons[val] = button
                 button.pack(fill="x", pady=1)
             for m in range(60):
                 val = f"{m:02d}"
                 button = ctk.CTkButton(minute_list, text=val, width=70, height=30, corner_radius=6,
-                    fg_color=normal_color, hover_color="#42536B", border_width=0,
+                    fg_color=normal_color, hover_color=("#CBC7D6", "#42536B"), border_width=0, text_color=pick_text,
                     command=lambda v=val: set_choice(minute_var, v, minute_buttons))
                 minute_buttons[val] = button
                 button.pack(fill="x", pady=1)
@@ -308,7 +324,7 @@ def build_event_page(
                 time_var.set(value)
                 time_button.configure(text=value)
                 picker.destroy()
-            select_button = ctk.CTkButton(panel, text="Select", height=38, font=("Segoe UI", 13, "bold"), command=apply_time)
+            select_button = ctk.CTkButton(panel, text="Select", height=38, font=("Segoe UI", 13, "bold"), fg_color="#F5C1CE", hover_color="#EFA9BB", text_color="#7A3F52", command=apply_time)
             select_button.pack(fill="x", padx=10, pady=(6, 12), side="bottom")
             picker.update_idletasks()
             px = dialog.winfo_rootx() + (dialog.winfo_width() - 310) // 2
@@ -316,10 +332,10 @@ def build_event_page(
             picker.geometry(f"310x450+{max(0, px)}+{max(0, py)}")
 
         field_label("Start Time *")
-        start_time_btn = ctk.CTkButton(outer, text=start_time_var.get(), width=210, height=32, command=lambda: time_picker(start_time_var, start_time_btn))
+        start_time_btn = ctk.CTkButton(outer, text=start_time_var.get(), width=210, height=32, **_PICK_BTN, command=lambda: time_picker(start_time_var, start_time_btn))
         start_time_btn.pack(anchor="w", padx=20)
         field_label("End Time *")
-        end_time_btn = ctk.CTkButton(outer, text=end_time_var.get(), width=210, height=32, command=lambda: time_picker(end_time_var, end_time_btn))
+        end_time_btn = ctk.CTkButton(outer, text=end_time_var.get(), width=210, height=32, **_PICK_BTN, command=lambda: time_picker(end_time_var, end_time_btn))
         end_time_btn.pack(anchor="w", padx=20)
 
         field_label("Location *")
@@ -358,8 +374,8 @@ def build_event_page(
         buttons_row = ctk.CTkFrame(outer, fg_color="transparent")
         buttons_row.pack(fill="x", padx=20, pady=(8, 22))
         buttons_row.grid_columnconfigure((0, 1), weight=1, uniform="dialog_actions")
-        ctk.CTkButton(buttons_row, text="Save Events", height=36, corner_radius=14, fg_color="#111111", hover_color="#333333", command=save_dialog_event).grid(row=0, column=0, sticky="ew", padx=(0, 5))
-        ctk.CTkButton(buttons_row, text="Cancel", height=36, corner_radius=14, fg_color="#64748B", hover_color="#475569", command=dialog.destroy).grid(row=0, column=1, sticky="ew", padx=(5, 0))
+        ctk.CTkButton(buttons_row, text="Save Events", height=36, corner_radius=14, fg_color="#F5C1CE", hover_color="#EFA9BB", text_color="#7A3F52", command=save_dialog_event).grid(row=0, column=0, sticky="ew", padx=(0, 5))
+        ctk.CTkButton(buttons_row, text="Cancel", height=36, corner_radius=14, fg_color="#E3E1EB", hover_color="#CBC7D6", text_color="#3F3A4A", command=dialog.destroy).grid(row=0, column=1, sticky="ew", padx=(5, 0))
         dialog.update_idletasks()
         x = app.winfo_rootx() + (app.winfo_width() - dialog.winfo_width()) // 2
         y = app.winfo_rooty() + (app.winfo_height() - dialog.winfo_height()) // 2
@@ -403,7 +419,7 @@ def build_event_page(
             if chosen == "Past Event" and not past:
                 continue
             shown += 1
-            row = ctk.CTkFrame(cards_area, corner_radius=10, border_width=1, border_color=("#BFC4CA", "#344256"), fg_color=("#FFFFFF", "#202A3A"))
+            row = ctk.CTkFrame(cards_area, corner_radius=10, border_width=1, border_color=("#DDD9E5", "#344256"), fg_color=("#FFFFFF", "#202A3A"))
             row.pack(fill="x", padx=8, pady=6)
             info = ctk.CTkFrame(row, fg_color="transparent")
             info.pack(side="left", fill="x", expand=True, padx=12, pady=10)
@@ -421,7 +437,7 @@ def build_event_page(
                     view_button = ctk.CTkButton(
                         description_area, text="View All", width=100, height=28, corner_radius=8,
                         font=("Segoe UI", 14, "bold"), fg_color="transparent",
-                        hover_color=("#E5E7EB", "#344256"), text_color=("#256AA5", "#93C5FD"),
+                        hover_color=("#F2ECD3", "#344256"), text_color=("#7A3F52", "#93C5FD"),
                     )
                     def toggle_description(label=desc_label, text=description_text, state=expanded, btn=view_button):
                         state["value"] = not state["value"]
@@ -441,28 +457,33 @@ def build_event_page(
                 start_dt = datetime.strptime(f"{e.get('start_date')} {e.get('start_time') or '00:00'}", "%Y-%m-%d %H:%M")
                 end_dt = datetime.strptime(f"{e.get('end_date')} {e.get('end_time') or '23:59'}", "%Y-%m-%d %H:%M")
                 if past:
-                    status_text = "-"
+                    status_text = "Past"
+                    status_key = "Past"
                 elif start_dt <= now <= end_dt:
                     status_text = "Event sedang berlangsung"
+                    status_key = "On Going"
                 else:
                     delta = start_dt - now
                     days, rem = delta.days, delta.seconds
                     status_text = f"Dimulai dalam {days} hari, {rem // 3600} jam, {(rem % 3600) // 60} menit"
+                    status_key = "Upcoming"
             except (ValueError, TypeError):
-                status_text = "-" if past else "Countdown unavailable"
-            ctk.CTkLabel(info, text=f"⏱  {status_text}", font=("Segoe UI", 12, "bold"), text_color=("#64748B", "#AFC0FF"), anchor="w").pack(anchor="w", pady=(4, 16))
+                status_text = "Past" if past else "Countdown unavailable"
+                status_key = "Past" if past else "Upcoming"
+            card_bg, card_fg = _STATUS_CARD[status_key]
+            ctk.CTkLabel(info, text=f"⏱  {status_text}", font=("Segoe UI", 12, "bold"), text_color=card_fg, fg_color=card_bg, corner_radius=12, height=26, anchor="w").pack(anchor="w", pady=(4, 16))
             if description_text:
                 description_area.pack(fill="x", anchor="w", pady=(1, 3))
             if past:
-                tag_text, tag_color = "P Event", "#333333"
+                tag_text, tag_color, tag_fg = "P Event", "#CBC7D6", "#4F4A6A"
             elif e.get("category") == "Official":
-                tag_text, tag_color = "O Event", "#713F12"
+                tag_text, tag_color, tag_fg = "O Event", "#F2DDBF", "#7F5A1E"
             else:
-                tag_text, tag_color = "P Event", "#14532D"
-            ctk.CTkLabel(info, text=tag_text, corner_radius=10, fg_color=tag_color, text_color="white", width=230, height=22, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(1, 0))
+                tag_text, tag_color, tag_fg = "P Event", "#D4EBD1", "#3F6B3A"
+            ctk.CTkLabel(info, text=tag_text, corner_radius=10, fg_color=tag_color, text_color=tag_fg, width=230, height=22, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(1, 0))
             actions = ctk.CTkFrame(row, fg_color="transparent")
             actions.pack(side="right", padx=12, pady=10)
-            ctk.CTkButton(actions, text="Modify", width=75, height=30, corner_radius=14, fg_color="#326AC1", hover_color="#244B83", command=lambda item=e: open_event_dialog(item)).pack(pady=3)
+            ctk.CTkButton(actions, text="Modify", width=75, height=30, corner_radius=14, fg_color="#CBC7D6", hover_color="#B5AFC5", text_color="#4F4A6A", command=lambda item=e: open_event_dialog(item)).pack(pady=3)
             def delete_event(item=e):
                 if messagebox.askyesno("Delete Event", f"Delete {item.get('title','this event')}?", parent=app):
                     try:
@@ -471,9 +492,9 @@ def build_event_page(
                         messagebox.showerror("Delete failed", str(exc), parent=app)
                         return
                     render_events()
-            ctk.CTkButton(actions, text="Delete", width=75, height=30, corner_radius=14, fg_color="#A94F59", hover_color="#8F3E48", command=delete_event).pack(pady=3)
+            ctk.CTkButton(actions, text="Delete", width=75, height=30, corner_radius=14, fg_color="#F2C9D1", hover_color="#EAB3BF", text_color="#8E3A4F", command=delete_event).pack(pady=3)
         if shown == 0:
-            ctk.CTkLabel(cards_area, text="No events in this category yet.", text_color=("#64748B", "#94A3B8")).pack(pady=22)
+            ctk.CTkLabel(cards_area, text="No events in this category yet.", text_color=("#6E6879", "#94A3B8")).pack(pady=22)
 
     select_filter("All")
     return p
