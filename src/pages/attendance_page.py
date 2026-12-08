@@ -8,6 +8,11 @@ import customtkinter as ctk
 from PIL import Image, ImageDraw, ImageOps, ImageFilter, ImageTk
 from app_context import widen_scrollbar
 
+# Pastel text colours (light, dark) for Hadir / Tidak Hadir.
+_HADIR_COLOR = ("#3F6B3A", "#86D08E")
+_ABSEN_COLOR = ("#8E3A4F", "#F0A0B4")
+
+
 def semester_bounds(dependencies):
     """
     Mengambil tanggal awal dan akhir semester
@@ -83,18 +88,23 @@ def scheduled_meetings(start_date, end_date, dependencies):
 
 
 def _molten_attendance_surface(width, height, active=False, variant=0):
-    """Soft red-black liquid ribbons, rendered locally; no external assets."""
+    """Soft pastel liquid ribbons, rendered locally; no external assets.
+    variant 0 = rose (F2C9D1 family), variant 1 = lavender (CBC7D6 family)."""
     w,h = width,height
-    image = Image.new("RGBA", (w,h), (15,11,13,255))
+    if variant == 0:
+        a, b = (250,232,236), (242,201,209)
+        ribbon_set = [((245,193,206,170),.00,.14),((255,255,255,150),.07,.075),((242,221,191,160),.115,.025),((233,168,181,110),.18,.065)]
+    else:
+        a, b = (234,232,240), (203,199,214)
+        ribbon_set = [((181,175,197,170),.00,.14),((255,255,255,150),.07,.075),((208,242,242,160),.115,.025),((169,163,191,110),.18,.065)]
+    image = Image.new("RGBA", (w,h), b+(255,))
     d = ImageDraw.Draw(image)
     for y in range(h):
         t=y/max(1,h-1)
-        a=(32,12,19) if variant==0 else (21,15,18)
-        b=(48,13,23) if variant==0 else (33,13,19)
         d.line((0,y,w,y),fill=tuple(round(a[i]*(1-t)+b[i]*t) for i in range(3))+(255,))
     ribbons=Image.new("RGBA",(w,h)); rd=ImageDraw.Draw(ribbons)
-    # Keep the middle dark for white text; the flowing accents stay at the edges.
-    for k,(color,shift,thick) in enumerate([((92,12,29,160),.00,.14),((145,23,43,160),.07,.075),((196,48,63,120),.115,.025),((115,17,35,100),.18,.065)]):
+    # Keep the middle calm for dark text; the flowing accents stay at the edges.
+    for k,(color,shift,thick) in enumerate(ribbon_set):
         points=[]
         for x in range(0,w+max(1,w//100),max(1,w//100)):
             t=x/max(1,w); y=h*(.98+shift-.22*math.sin(t*math.pi*1.65+.55)-.14*math.sin(t*math.pi*2.8+variant*.7))
@@ -103,19 +113,20 @@ def _molten_attendance_surface(width, height, active=False, variant=0):
     ribbons=ribbons.filter(ImageFilter.GaussianBlur(max(.6,h*.009)))
     image=Image.alpha_composite(image,ribbons)
     if active:
-        image=Image.alpha_composite(image,Image.new("RGBA",(w,h),(131,34,49,30)))
+        image=Image.alpha_composite(image,Image.new("RGBA",(w,h),(255,255,255,45)))
     return image
 
 
 def _attendance_folder_navigation(parent, show_page):
-    """Centered, closely spaced red-black staircase folder navigation."""
-    bg = "#FAF8F5"
+    """Centered, closely spaced pastel staircase folder navigation."""
+    bg = "#F5F5F5"
     stage = ctk.CTkFrame(parent, fg_color=bg, corner_radius=0, height=252)
     stage.pack(fill="both", expand=True, padx=3, pady=3)
     stage.pack_propagate(False)
     themes = [
-        ("Weekly Attendance", "Review & confirm classes", "#E9CDD0", "#6E1D30", "#30151C"),
-        ("Attendance Log", "Semester attendance history", "#F3E7DE", "#4B1724", "#211317"),
+        # (target, description, accent = text/icon colour, mid = pastel base, pale = idle outline)
+        ("Weekly Attendance", "Review & confirm classes", "#7A3F52", "#F2C9D1", "#E5B2BD"),
+        ("Attendance Log", "Semester attendance history", "#4F4A6A", "#CBC7D6", "#B5AFC5"),
     ]
     buttons = []
     def shape(points, scale):
@@ -143,16 +154,16 @@ def _attendance_folder_navigation(parent, show_page):
         shadow=Image.new("L",(W,H),0)
         shadow.paste(fm,(0,int(H*.045)))
         shadow=shadow.filter(ImageFilter.GaussianBlur(3*S)).point(lambda v:int(v*.23))
-        layer=Image.new("RGBA",(W,H),"#260A11"); layer.putalpha(shadow); canvas.alpha_composite(layer)
+        layer=Image.new("RGBA",(W,H),"#8F8A9E"); layer.putalpha(shadow); canvas.alpha_composite(layer)
         # Two independently clipped layers retain the recognizable folder tab.
-        variant=0 if mid=="#6E1D30" else 1
+        variant=0 if mid=="#F2C9D1" else 1
         back_layer=ImageOps.flip(_molten_attendance_surface(W,H,active,variant))
-        back_layer=Image.alpha_composite(back_layer,Image.new("RGBA",(W,H),(116,20,37,65)))
+        back_layer=Image.alpha_composite(back_layer,Image.new("RGBA",(W,H),(176,168,196,70)))
         back_layer.putalpha(bm); canvas.alpha_composite(back_layer)
         front_layer=_molten_attendance_surface(W,H,active,variant)
         front_layer.putalpha(fm); canvas.alpha_composite(front_layer)
         path=shape(front,(W,H*.97))
-        ImageDraw.Draw(canvas).line(path+[path[0]],fill="#B96875" if active else "#74434B",width=max(1,int(1.2*S)),joint="curve")
+        ImageDraw.Draw(canvas).line(path+[path[0]],fill=accent if active else pale,width=max(1,int(1.2*S)),joint="curve")
         return ImageTk.PhotoImage(canvas.resize((w,h),Image.Resampling.LANCZOS))
     for target,desc,accent,mid,pale in themes:
         cv=tk.Canvas(stage,highlightthickness=0,bd=0,bg=bg,cursor="hand2",takefocus=1)
@@ -186,9 +197,9 @@ def _attendance_folder_navigation(parent, show_page):
             title=target; description=desc
             cv.create_text(x,dy+int(h*.51),text=title,anchor="nw",font=font,fill=accent,width=w-30)
             # Keep the arrow separate from descriptive text.
-            cv.create_text(x,dy+int(h*.67),text=description,anchor="nw",font=subfont,fill="#E4D5D5",width=w-55)
+            cv.create_text(x,dy+int(h*.67),text=description,anchor="nw",font=subfont,fill="#5E5868",width=w-55)
             ax=w-24; ay=dy+int(h*.76)
-            cv.create_oval(ax-13,ay-13,ax+13,ay+13,fill="#6E1D30",outline="#B96875")
+            cv.create_oval(ax-13,ay-13,ax+13,ay+13,fill=accent,outline="#FFFFFF")
             cv.create_line(ax-6,ay,ax+6,ay,ax+1,ay-5,fill="white",width=2,capstyle="round",joinstyle="round")
             cv.create_line(ax+6,ay,ax+1,ay+5,fill="white",width=2,capstyle="round")
         def change(key,value,state=state,render=render):
@@ -236,7 +247,7 @@ def page_attendance(dependencies):
     show_page = dependencies["show_page"]
 
     p = scroll_page()
-    p.configure(fg_color="#FAF8F5")
+    p.configure(fg_color="#F5F5F5")
     widen_scrollbar(p)
     page_header(
         p,
@@ -278,15 +289,15 @@ def page_attendance(dependencies):
 
     left = ctk.CTkFrame(
         overview, corner_radius=16, border_width=1,
-        border_color="#E1D9D2", fg_color="#FFFFFF"
+        border_color="#DDD9E5", fg_color="#FFFFFF"
     )
     left.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
-    ctk.CTkLabel(left, text="Overview", font=("Segoe UI", 19, "bold"), text_color="#722F37").pack(
+    ctk.CTkLabel(left, text="Overview", font=("Segoe UI", 19, "bold"), text_color="#7A3F52").pack(
         anchor="w", padx=18, pady=(15, 2)
     )
     ctk.CTkLabel(
         left, text="Attendance summary for the current semester",
-        font=("Segoe UI", 11), text_color=("#64748B", "#AAB6C8")
+        font=("Segoe UI", 11), text_color=("#6E6879", "#AAB6C8")
     ).pack(anchor="w", padx=18, pady=(0, 12))
 
     stats = ctk.CTkFrame(left, fg_color="transparent")
@@ -294,10 +305,10 @@ def page_attendance(dependencies):
     for col in range(2):
         stats.grid_columnconfigure(col, weight=1, uniform="stat")
     stat_items = [
-        ("Total Present", present, "#287A4B", "#EAF4EC"),
-        ("Total Absent", absent, "#B42332", "#FCEBED"),
-        ("Unverified", unconfirmed, "#B76A16", "#FFF2DF"),
-        ("Total Meetings", total_meetings, "#475569", "#F0F1F3"),
+        ("Total Present", present, "#3F6B3A", "#D4EBD1"),
+        ("Total Absent", absent, "#8E3A4F", "#F5C1CE"),
+        ("Unverified", unconfirmed, "#7F5A1E", "#F2DDBF"),
+        ("Total Meetings", total_meetings, "#4F4A6A", "#CBC7D6"),
     ]
     for index, (label, value, accent, surface) in enumerate(stat_items):
         stat = ctk.CTkFrame(
@@ -314,47 +325,47 @@ def page_attendance(dependencies):
             text_color=accent
         ).pack(anchor="w", padx=14, pady=(0, 12))
 
-    right = ctk.CTkFrame(overview, fg_color="#FAF8F5", corner_radius=0)
+    right = ctk.CTkFrame(overview, fg_color="#F5F5F5", corner_radius=0)
     right.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
     _attendance_folder_navigation(right, show_page)
 
     # Pending Confirmation section, arranged like the wireframe's three-part rows.
-    separator = ctk.CTkFrame(p, height=2, fg_color="#D8CEC7")
+    separator = ctk.CTkFrame(p, height=2, fg_color="#CBC7D6")
     separator.pack(fill="x", padx=8, pady=(0, 14))
     pending_box = ctk.CTkFrame(
         p, corner_radius=16, border_width=1,
-        border_color="#E1D9D2", fg_color="#FFFFFF"
+        border_color="#DDD9E5", fg_color="#FFFFFF"
     )
     pending_box.pack(fill="x", padx=8, pady=(0, 12))
     ctk.CTkLabel(
         pending_box, text="Pending Confirmation",
-        font=("Segoe UI", 19, "bold"), text_color="#722F37"
+        font=("Segoe UI", 19, "bold"), text_color="#7A3F52"
     ).pack(anchor="w", padx=16, pady=(14, 2))
     ctk.CTkLabel(
         pending_box, text="Review class meetings awaiting attendance confirmation.",
-        font=("Segoe UI", 11), text_color=("#64748B", "#AAB6C8")
+        font=("Segoe UI", 11), text_color=("#6E6879", "#AAB6C8")
     ).pack(anchor="w", padx=16, pady=(0, 10))
 
     if not pending:
         ctk.CTkLabel(
             pending_box,
             text="No past class meetings are waiting for confirmation.",
-            font=("Segoe UI", 11), text_color=("#64748B", "#AAB6C8")
+            font=("Segoe UI", 11), text_color=("#6E6879", "#AAB6C8")
         ).pack(anchor="w", padx=18, pady=18)
     else:
         for item in pending:
-            row = ctk.CTkFrame(pending_box, corner_radius=9, fg_color="#FAF8F5")
+            row = ctk.CTkFrame(pending_box, corner_radius=9, fg_color="#F2ECD3")
             row.pack(fill="x", padx=12, pady=4)
             row.grid_columnconfigure(0, weight=3, uniform="pending")
             row.grid_columnconfigure(1, weight=3, uniform="pending")
             row.grid_columnconfigure(2, weight=0)
             course_label = ctk.CTkLabel(
                 row, text=item["course_name"], anchor="w", justify="left",
-                font=("Segoe UI", 13, "bold"), text_color="#3D3434", height=1, wraplength=250)
+                font=("Segoe UI", 13, "bold"), text_color="#3F3A4A", height=1, wraplength=250)
             course_label.grid(row=0, column=0, sticky="ew", padx=(12, 8), pady=10)
             schedule_label = ctk.CTkLabel(
                 row, text=f'{item["day"]}, {fmt_date(item["date"])} • {item["start_time"]}–{item["end_time"]}',
-                anchor="w", justify="left", font=("Segoe UI", 12), text_color="#675E5B", height=1, wraplength=250)
+                anchor="w", justify="left", font=("Segoe UI", 12), text_color="#6E6879", height=1, wraplength=250)
             schedule_label.grid(row=0, column=1, sticky="ew", padx=8, pady=10)
             def fit_pending(event, course=course_label, schedule=schedule_label):
                 available = max(140, (event.width-155)//2-24)
@@ -365,7 +376,7 @@ def page_attendance(dependencies):
                 dependencies["weekly_target_date"] = date.fromisoformat(day)
                 show_page("Weekly Attendance")
             ctk.CTkButton(row, text="Confirm", width=104, height=32,
-                          fg_color="#F8E8CC", hover_color="#EBD3A8", text_color="#8B5217",
+                          fg_color="#F2DDBF", hover_color="#E8CBA2", text_color="#7F5A1E",
                           font=("Segoe UI", 12, "bold"), corner_radius=8,
                           command=open_pending).grid(row=0, column=2, padx=12, pady=8, sticky="e")
 
@@ -373,19 +384,20 @@ def page_attendance(dependencies):
 def _attendance_navigation_style(ctk):
     """Shared light/dark navigation style for attendance subpages."""
     dark = ctk.get_appearance_mode().lower() == 'dark'
-    bg, panel, line = ('#0B1220', '#182437', '#334155') if dark else ('#F3F5F8', '#FFFFFF', '#D9E1EB')
-    fg, muted = ('#F1F5F9', '#B7C5D8') if dark else ('#172B43', '#52647A')
-    header = '#26364D' if dark else '#E8EEF5'
-    inactive = '#121C2B' if dark else '#E9EDF2'
-    today_bg = '#1D3B63' if dark else '#DCEBFD'
+    bg, panel, line = ('#0B1220', '#182437', '#334155') if dark else ('#F5F5F5', '#FFFFFF', '#DDD9E5')
+    fg, muted = ('#F1F5F9', '#B7C5D8') if dark else ('#3F3A4A', '#6E6879')
+    header = '#26364D' if dark else '#E3E1EB'
+    inactive = '#121C2B' if dark else '#ECEAF0'
+    today_bg = '#1D3B63' if dark else '#D0F2F2'
     def label(parent, text='', size=10, bold=False, color=None, background=None, **kw):
         return tk.Label(parent, text=text, font=('Segoe UI', size, 'bold' if bold else 'normal'),
                         fg=color or fg, bg=background or bg, **kw)
+    prim_bg, prim_hover, prim_fg = ('#2563EB', '#1D4ED8', 'white') if dark else ('#F5C1CE', '#EFA9BB', '#3F3A4A')
     def btn(parent, text, command, primary=False, **kw):
         return tk.Button(parent, text=text, command=command, font=('Segoe UI', 10, 'bold'),
-                         bg='#2563EB' if primary else header, fg='white' if primary else fg,
-                         activebackground='#1D4ED8' if primary else today_bg,
-                         activeforeground='white' if primary else fg, disabledforeground=muted,
+                         bg=prim_bg if primary else header, fg=prim_fg if primary else fg,
+                         activebackground=prim_hover if primary else today_bg,
+                         activeforeground=prim_fg if primary else fg, disabledforeground=muted,
                          relief='flat', bd=0, padx=10, pady=6, cursor='hand2',
                          highlightthickness=1, highlightbackground=line, **kw)
     return dark, bg, panel, line, fg, muted, header, inactive, today_bg, label, btn
@@ -408,16 +420,16 @@ def _attendance_back_button(parent, background, command):
             ImageDraw.Draw(mask).rounded_rectangle(bounds,radius=12*S,fill=255)
             shadow=Image.new("L",(W,H)); shadow.paste(mask,(0,2*S))
             shadow=shadow.filter(ImageFilter.GaussianBlur(1.4*S)).point(lambda v:int(v*.22))
-            layer=Image.new("RGBA",(W,H),"#39111B"); layer.putalpha(shadow); img.alpha_composite(layer)
+            layer=Image.new("RGBA",(W,H),"#8F8A9E"); layer.putalpha(shadow); img.alpha_composite(layer)
             layer=_molten_attendance_surface(W,H,active,0); layer.putalpha(mask); img.alpha_composite(layer)
-            ImageDraw.Draw(img).rounded_rectangle(bounds,radius=12*S,outline="#B66A75" if active else "#75434B",width=S)
+            ImageDraw.Draw(img).rounded_rectangle(bounds,radius=12*S,outline="#C98494" if active else "#DDB0BA",width=S)
             images[active]=ImageTk.PhotoImage(img.resize((w,h),Image.Resampling.LANCZOS))
         cv.delete("all"); cv.create_image(0,0,anchor="nw",image=images[active]); cv._back_photo=images[active]
         y=h//2-1
-        cv.create_line(17,y,31,y,fill="#FFF3E9",width=2,capstyle="round")
-        cv.create_line(17,y,23,y-6,fill="#FFF3E9",width=2,capstyle="round")
-        cv.create_line(17,y,23,y+6,fill="#FFF3E9",width=2,capstyle="round")
-        cv.create_text(42,y,anchor="w",text=text,fill="#FFF3E9",font=font)
+        cv.create_line(17,y,31,y,fill="#7A3F52",width=2,capstyle="round")
+        cv.create_line(17,y,23,y-6,fill="#7A3F52",width=2,capstyle="round")
+        cv.create_line(17,y,23,y+6,fill="#7A3F52",width=2,capstyle="round")
+        cv.create_text(42,y,anchor="w",text=text,fill="#7A3F52",font=font)
     def change(k,v):
         state[k]=v; render()
     for event,k,v in [("<Enter>","hover",True),("<Leave>","hover",False),("<FocusIn>","focus",True),("<FocusOut>","focus",False)]:
@@ -485,7 +497,7 @@ def page_attendance_log(dependencies):
         absent = sum(1 for r in course_records if r["status"] in ("Absent", "Tidak Hadir"))
         b = ctk.CTkFrame(
             summary_scroll, width=235, height=126, corner_radius=14,
-            border_width=1, border_color=("#E2E8F0", "#334155"),
+            border_width=1, border_color=("#DDD9E5", "#334155"),
             fg_color=("#FFFFFF", "#182437")
         )
         b.pack(side="left", padx=6, pady=5)
@@ -496,11 +508,11 @@ def page_attendance_log(dependencies):
         ).pack(anchor="w", padx=13, pady=(12, 8))
         ctk.CTkLabel(
             b, text=f"Hadir   {present}", font=("Segoe UI", 11, "bold"),
-            text_color="#16A34A"
+            text_color=_HADIR_COLOR
         ).pack(anchor="w", padx=13, pady=1)
         ctk.CTkLabel(
             b, text=f"Tidak Hadir   {absent}", font=("Segoe UI", 11, "bold"),
-            text_color="#DC2626"
+            text_color=_ABSEN_COLOR
         ).pack(anchor="w", padx=13, pady=(1, 10))
 
     # Matrix table with both vertical and horizontal scrolling.
@@ -509,7 +521,7 @@ def page_attendance_log(dependencies):
     ctk.CTkLabel(
         table,
         text="Attendance status is read-only on this page.",
-        font=("Segoe UI", 10), text_color=("#64748B", "#AAB6C8")
+        font=("Segoe UI", 10), text_color=("#6E6879", "#AAB6C8")
     ).pack(anchor="w", padx=14, pady=(0, 7))
 
     horizontal = ctk.CTkScrollableFrame(
@@ -531,7 +543,7 @@ def page_attendance_log(dependencies):
     for w in range(weeks):
         matrix.grid_columnconfigure(w + 1, minsize=164, weight=0)
 
-    header_bg = ("#E8EEF5", "#26364D")
+    header_bg = ("#E3E1EB", "#26364D")
     header = ctk.CTkFrame(matrix, fg_color=header_bg, corner_radius=8)
     header.grid(row=0, column=0, columnspan=weeks + 1, sticky="ew", pady=(0, 4))
     ctk.CTkLabel(
@@ -545,7 +557,7 @@ def page_attendance_log(dependencies):
         ).grid(row=0, column=w + 1, padx=2, pady=6)
 
     for course_index, course in enumerate(courses, start=1):
-        row_bg = ("#FFFFFF", "#182437") if course_index % 2 else ("#F7F9FC", "#202E43")
+        row_bg = ("#FFFFFF", "#182437") if course_index % 2 else ("#F1F0F5", "#202E43")
         row_frame = ctk.CTkFrame(matrix, fg_color=row_bg, corner_radius=7)
         row_frame.grid(row=course_index, column=0, columnspan=weeks + 1, sticky="ew", pady=1)
         ctk.CTkLabel(
@@ -566,15 +578,15 @@ def page_attendance_log(dependencies):
                 if week_start.isoformat() <= m["date"] <= week_end.isoformat()
             ]
             status_labels = []
-            status_color = ("#64748B", "#AAB6C8")
+            status_color = ("#6E6879", "#AAB6C8")
             for meeting in weekly:
                 status = course_records.get(meeting["date"])
                 if status in ("Present", "Hadir"):
                     status_labels.append("Hadir")
-                    status_color = "#16A34A"
+                    status_color = _HADIR_COLOR
                 elif status in ("Absent", "Tidak Hadir"):
                     status_labels.append("Tidak Hadir")
-                    status_color = "#DC2626"
+                    status_color = _ABSEN_COLOR
                 else:
                     try:
                         meeting_end = datetime_class.strptime(
@@ -587,9 +599,9 @@ def page_attendance_log(dependencies):
                         status_labels.append("Belum dikonfirmasi")
             display = "\n".join(status_labels) if status_labels else "Tidak ada kelas"
             if "Tidak Hadir" in status_labels:
-                status_color = "#DC2626"
+                status_color = _ABSEN_COLOR
             elif status_labels and all(x == "Hadir" for x in status_labels):
-                status_color = "#16A34A"
+                status_color = _HADIR_COLOR
             ctk.CTkLabel(
                 row_frame, text=display, width=156, wraplength=148,
                 font=("Segoe UI", 14), text_color=status_color,
@@ -675,15 +687,16 @@ def page_weekly_attendance(dependencies):
     style = _attendance_navigation_style(ctk)
     dark, bg, panel, line, fg, muted, header, inactive, today_bg, label, btn = style
     palettes = {
-        'Present': ('#154A36', '#D9F2E3', '#166534', 'PRESENT'),
-        'Absent': ('#652B33', '#FBE0E2', '#B91C1C', 'ABSENT'),
-        'Unverified': ('#67401F', '#FCE6CE', '#92400E', 'UNVERIFIED'),
-        'Upcoming': ('#354254', '#E6E9EE', '#475569', 'UPCOMING'),
-        'Unavailable': ('#354254', '#E6E9EE', '#475569', 'UNAVAILABLE'),
+        # (dark card, light card, accent for strip/border/chip, label)
+        'Present': ('#154A36', '#D4EBD1', '#A2D99B', 'PRESENT'),
+        'Absent': ('#652B33', '#F5C1CE', '#EE95AB', 'ABSENT'),
+        'Unverified': ('#67401F', '#F2DDBF', '#E9C695', 'UNVERIFIED'),
+        'Upcoming': ('#354254', '#D0F2F2', '#9ADFDF', 'UPCOMING'),
+        'Unavailable': ('#354254', '#CBC7D6', '#AEA7C3', 'UNAVAILABLE'),
     }
     def palette(status):
         d, l, accent, text = palettes[status]
-        return (d if dark else l), ('#FFFFFF' if dark else '#172B43'), accent, text
+        return (d if dark else l), ('#FFFFFF' if dark else '#3F3A4A'), accent, text
     root = tk.Frame(p, bg=bg)
     root.pack(fill='x', expand=False, padx=4, pady=4)
     _attendance_subpage_header(root, 'Weekly Attendance',
@@ -696,7 +709,7 @@ def page_weekly_attendance(dependencies):
     legend = tk.Frame(root, bg=bg); legend.pack(fill='x', pady=(0, 8))
     for status in ('Present', 'Absent', 'Unverified', 'Upcoming'):
         _, _, accent, text = palette(status)
-        label(legend, text.title(), 9, True, 'white', accent, padx=8, pady=3).pack(side='left', padx=(0, 5))
+        label(legend, text.title(), 9, True, '#3F3A4A', accent, padx=8, pady=3).pack(side='left', padx=(0, 5))
     label(legend, 'Select Unverified to confirm', 9, color=muted).pack(side='right')
     notice = label(root, '', 10, color=muted, anchor='w', justify='left')
     notice.pack(fill='x', pady=(0, 5))
@@ -760,8 +773,8 @@ def page_weekly_attendance(dependencies):
             except (sqlite3.Error, OSError, ValueError) as exc:
                 messagebox.showerror('Save failed', f'Attendance was not confirmed.\n{exc}', parent=dlg)
         actions = tk.Frame(dlg, bg=panel); actions.pack(fill='x', padx=20, pady=(0, 16))
-        for text, choice, color in [('Absent', 'Absent', '#B91C1C'), ('Present', 'Present', '#166534')]:
-            b = btn(actions, text, lambda v=choice: save(v), True); b.configure(bg=color, activebackground=color); b.pack(side='left', fill='x', expand=True, padx=(0, 5))
+        for text, choice, color in [('Absent', 'Absent', '#EE95AB'), ('Present', 'Present', '#A2D99B')]:
+            b = btn(actions, text, lambda v=choice: save(v), True); b.configure(bg=color, activebackground=color, fg='#3F3A4A', activeforeground='#3F3A4A'); b.pack(side='left', fill='x', expand=True, padx=(0, 5))
         cancel = btn(actions, 'Cancel', close); cancel.pack(side='right')
         dlg.update_idletasks()
         owner = root.winfo_toplevel(); x = owner.winfo_rootx() + (owner.winfo_width()-dlg.winfo_reqwidth())//2; y = owner.winfo_rooty() + (owner.winfo_height()-dlg.winfo_reqheight())//2
@@ -814,10 +827,10 @@ def page_weekly_attendance(dependencies):
                     # Tk and CTkScrollableFrame to resize each other indefinitely.
                     name.configure(wraplength=110)
                     if status == 'Unverified':
-                        action = tk.Button(inner,text=status_text+'  ›',command=lambda m=m:open_confirm(m),font=('Segoe UI',8,'bold'),fg='white',bg=accent,activebackground=accent,activeforeground='white',relief='flat',bd=0,padx=4,pady=3,cursor='hand2')
+                        action = tk.Button(inner,text=status_text+'  ›',command=lambda m=m:open_confirm(m),font=('Segoe UI',8,'bold'),fg='#3F3A4A',bg=accent,activebackground=accent,activeforeground='#3F3A4A',relief='flat',bd=0,padx=4,pady=3,cursor='hand2')
                         action.pack(anchor='w',pady=(3,0))
                     else:
-                        label(inner,status_text,8,True,'white',accent,padx=4,pady=2).pack(anchor='w',pady=(3,0))
+                        label(inner,status_text,8,True,'#3F3A4A',accent,padx=4,pady=2).pack(anchor='w',pady=(3,0))
     def tick():
         state['timer'] = None
         try:

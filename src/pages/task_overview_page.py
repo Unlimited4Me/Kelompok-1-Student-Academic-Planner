@@ -8,40 +8,44 @@ from app_context import widen_scrollbar
 
 REFRESH_MS = 30_000
 
-PAGE_BG = ("#F3F6FB", "#182437")
+# Pastel theme palette:
+# F2C9D1 rose | CBC7D6 lavender | D0F2F2 aqua | F5F5F5 white-smoke
+# F2ECD3 cream | F2DDBF peach | F5C1CE pink | D4EBD1 mint
+PAGE_BG = ("#F5F5F5", "#182437")
 CARD_BG = ("#FFFFFF", "#233249")
-CARD_BORDER = ("#C8D5E5", "#41536D")
+CARD_BORDER = ("#DDD9E5", "#41536D")
 ITEM_BG = ("#FFFFFF", "#26364D")
 
-TEXT_MAIN = ("#202938", "#F1F5F9")
-TEXT_MUTED = ("#475569", "#CBD5E1")
+TEXT_MAIN = ("#3F3A4A", "#F1F5F9")
+TEXT_MUTED = ("#6E6879", "#CBD5E1")
 
-ACCENT = "#326AC1"
-ACCENT_HOVER = "#244B83"
+ACCENT = "#F5C1CE"          # pastel fill (buttons, selected day)
+ACCENT_HOVER = "#EFA9BB"
+ACCENT_TEXT = "#7A3F52"     # text/icon colour on top of ACCENT
 
-DAY_BG = ("#E8F0FF", "#344761")
-DAY_FG = ("#263447", "#E2E8F0")
-DAY_HOVER = ("#B8D5FF", "#45638A")
+DAY_BG = ("#ECEAF2", "#344761")
+DAY_FG = ("#3F3A4A", "#E2E8F0")
+DAY_HOVER = ("#CBC7D6", "#45638A")
 
-PANEL_AGENDA = ("#E8EEF6", "#C7D7EB", "#29466C")
-PANEL_EVENT = ("#F9EDE6", "#EFC8B7", "#B85C40")
-PANEL_YOU = ("#FFFFFF", "#DCE3EB", "#29466C")
+PANEL_AGENDA = ("#ECEAF2", "#CBC7D6", "#4F4A6A")
+PANEL_EVENT = ("#FAF0E2", "#F2DDBF", "#7F5A1E")
+PANEL_YOU = ("#FFFFFF", "#DDD9E5", "#7A3F52")
 
 PRIORITY_COLORS = {
-    "high": ("#F6B8B8", "#C62828"),
-    "tinggi": ("#F6B8B8", "#C62828"),
-    "medium": ("#FBE2A8", "#9A6500"),
-    "sedang": ("#FBE2A8", "#9A6500"),
-    "low": ("#C9EBCF", "#1E7B34"),
-    "rendah": ("#C9EBCF", "#1E7B34")
+    "high": ("#F5C1CE", "#8E3A4F"),
+    "tinggi": ("#F5C1CE", "#8E3A4F"),
+    "medium": ("#F2DDBF", "#7F5A1E"),
+    "sedang": ("#F2DDBF", "#7F5A1E"),
+    "low": ("#D4EBD1", "#3F6B3A"),
+    "rendah": ("#D4EBD1", "#3F6B3A")
 }
 
 CATEGORY_COLORS = {
-    "Personal": ("#CFE2FB", "#1F4E96"),
-    "Official": ("#DDD3F7", "#4B2E9A")
+    "Personal": ("#D4EBD1", "#3F6B3A"),
+    "Official": ("#F2DDBF", "#7F5A1E")
 }
 
-TASK_PILL_COLOR = ("#CFE2FB", "#1F4E96")
+TASK_PILL_COLOR = ("#D0F2F2", "#2F6F73")
 DAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
@@ -187,8 +191,8 @@ def make_scroll_list(panel):
     box = ctk.CTkScrollableFrame(
         panel,
         fg_color="transparent",
-        scrollbar_button_color=("#C8D0DA", "#475569"),
-        scrollbar_button_hover_color=("#A0B2CA", "#728CB0")
+        scrollbar_button_color=("#CBC7D6", "#475569"),
+        scrollbar_button_hover_color=("#B5AFC5", "#728CB0")
     )
 
     widen_scrollbar(box)
@@ -561,7 +565,7 @@ class CalendarWidget:
             corner_radius=8,
             fg_color=ACCENT,
             hover_color=ACCENT_HOVER,
-            text_color="#FFFFFF",
+            text_color=ACCENT_TEXT,
             command=self._go_next
         ).pack(
             side="right",
@@ -576,7 +580,7 @@ class CalendarWidget:
             corner_radius=8,
             fg_color=ACCENT,
             hover_color=ACCENT_HOVER,
-            text_color="#FFFFFF",
+            text_color=ACCENT_TEXT,
             command=self._go_previous
         ).pack(
             side="right",
@@ -615,8 +619,8 @@ class CalendarWidget:
 
         legend = ctk.CTkFrame(self._card, fg_color="transparent")
         legend.pack(fill="x", padx=10, pady=(0, 8))
-        ctk.CTkLabel(legend, text="T = Task", text_color="#29466C", font=("Segoe UI", 11)).pack(side="left", padx=4)
-        ctk.CTkLabel(legend, text="E = Event", text_color="#B85C40", font=("Segoe UI", 11)).pack(side="left", padx=4)
+        ctk.CTkLabel(legend, text="T = Task", text_color="#4F4A6A", font=("Segoe UI", 11)).pack(side="left", padx=4)
+        ctk.CTkLabel(legend, text="E = Event", text_color="#7F5A1E", font=("Segoe UI", 11)).pack(side="left", padx=4)
 
     def get_frame(self):
         return self._card
@@ -651,7 +655,7 @@ class CalendarWidget:
         if day == self._selected:
             return dict(
                 fg_color=ACCENT,
-                text_color="white",
+                text_color=ACCENT_TEXT,
                 hover_color=ACCENT_HOVER,
                 border_width=0
             )
@@ -662,7 +666,7 @@ class CalendarWidget:
                 text_color=DAY_FG,
                 hover_color=DAY_HOVER,
                 border_width=2,
-                border_color=ACCENT
+                border_color="#C98494"
             )
 
         return dict(
@@ -704,7 +708,7 @@ class CalendarWidget:
                 dot = {0: " ", 1: "T", 2: "E", 3: "T E"}[kind]
                 style = self._style(day)
                 if day != self._selected and kind:
-                    style.update(fg_color={1:"#E8EEF6", 2:"#F9EDE6", 3:"#F0E5D8"}[kind], text_color={1:"#29466C", 2:"#8D402B", 3:"#65452F"}[kind])
+                    style.update(fg_color={1:"#E3E1EB", 2:"#F8EBD8", 3:"#F2C9D1"}[kind], text_color={1:"#4F4A6A", 2:"#7F5A1E", 3:"#7A3F52"}[kind])
 
                 day_button = ctk.CTkButton(
                     self._grid,
@@ -816,7 +820,7 @@ class TaskOverviewPage:
             padx=(0, 6)
         )
 
-        self._task_count = make_badge(task_panel, "0 Active Tasks", ("#29466C", "#FFFFFF"), 120)
+        self._task_count = make_badge(task_panel, "0 Active Tasks", ("#CBC7D6", "#4F4A6A"), 120)
         self._task_count.pack(anchor="w", padx=14, pady=(0, 8))
         self._task_list = make_scroll_list(
             task_panel
@@ -835,7 +839,7 @@ class TaskOverviewPage:
             padx=6
         )
 
-        self._event_count = make_badge(agenda_panel, "0 Active Events", ("#B85C40", "#FFFFFF"), 120)
+        self._event_count = make_badge(agenda_panel, "0 Active Events", ("#F2DDBF", "#7F5A1E"), 120)
         self._event_count.pack(anchor="w", padx=14, pady=(0, 8))
         self._agenda_list = make_scroll_list(
             agenda_panel
@@ -937,7 +941,7 @@ class TaskOverviewPage:
             self._you_head,
             text=f"{day.day:02d}",
             font=("Segoe UI", 30, "bold"),
-            text_color=ACCENT
+            text_color=ACCENT_TEXT
         ).pack(
             side="left",
             padx=(4, 14)
