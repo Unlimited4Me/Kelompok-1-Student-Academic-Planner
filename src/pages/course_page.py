@@ -178,12 +178,12 @@ def render_course_page(context):
         is_edit = course is not None
         form_win = ctk.CTkToplevel(app)
         form_win.title("Modify Course" if is_edit else "Add New Course")
-        form_win.geometry("780x760")
-        form_win.minsize(680, 620)
+        form_win.geometry("780x510")
+        form_win.minsize(680, 440)
         form_win.transient(app)
 
         ctk.CTkLabel(form_win, text="Modify Course" if is_edit else "Add New Course",
-                     font=("Segoe UI", 22, "bold")).pack(anchor="w", padx=22, pady=(18, 8))
+                     font=("Segoe UI", 22, "bold")).pack(anchor="w", padx=22, pady=(12, 5))
         body = ctk.CTkScrollableFrame(form_win, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=14, pady=(0, 8))
 
@@ -193,26 +193,26 @@ def render_course_page(context):
         fields.grid_columnconfigure(1, weight=1)
         fields.grid_columnconfigure(3, weight=1)
 
-        ctk.CTkLabel(fields, text="Course Name *").grid(row=0, column=0, sticky="w", padx=6, pady=7)
+        ctk.CTkLabel(fields, text="Course Name *").grid(row=0, column=0, sticky="w", padx=6, pady=4)
         name = ctk.CTkEntry(fields, placeholder_text="Enter course name")
-        name.grid(row=0, column=1, sticky="ew", padx=6, pady=7)
-        ctk.CTkLabel(fields, text="Course Code *").grid(row=0, column=2, sticky="w", padx=6, pady=7)
+        name.grid(row=0, column=1, sticky="ew", padx=6, pady=4)
+        ctk.CTkLabel(fields, text="Course Code *").grid(row=0, column=2, sticky="w", padx=6, pady=4)
         code = ctk.CTkEntry(fields, placeholder_text="Enter course code")
-        code.grid(row=0, column=3, sticky="ew", padx=6, pady=7)
+        code.grid(row=0, column=3, sticky="ew", padx=6, pady=4)
 
-        ctk.CTkLabel(fields, text="Credits / SKS *").grid(row=1, column=0, sticky="w", padx=6, pady=7)
+        ctk.CTkLabel(fields, text="Credits / SKS *").grid(row=1, column=0, sticky="w", padx=6, pady=4)
         credits = ctk.CTkEntry(fields, placeholder_text="e.g. 3")
-        credits.grid(row=1, column=1, sticky="ew", padx=6, pady=7)
-        ctk.CTkLabel(fields, text="Lecturer *").grid(row=1, column=2, sticky="w", padx=6, pady=7)
+        credits.grid(row=1, column=1, sticky="ew", padx=6, pady=4)
+        ctk.CTkLabel(fields, text="Lecturer *").grid(row=1, column=2, sticky="w", padx=6, pady=4)
         lecturer = ctk.CTkEntry(fields, placeholder_text="Enter lecturer name")
-        lecturer.grid(row=1, column=3, sticky="ew", padx=6, pady=7)
+        lecturer.grid(row=1, column=3, sticky="ew", padx=6, pady=4)
 
-        ctk.CTkLabel(fields, text="Priority *").grid(row=2, column=0, sticky="w", padx=6, pady=7)
+        ctk.CTkLabel(fields, text="Priority *").grid(row=2, column=0, sticky="w", padx=6, pady=4)
         priority = ctk.CTkOptionMenu(fields, values=["High", "Medium", "Low"], width=150)
-        priority.grid(row=2, column=1, sticky="w", padx=6, pady=7)
+        priority.grid(row=2, column=1, sticky="w", padx=6, pady=4)
         priority.set("Medium")
 
-        ctk.CTkLabel(body, text="Class Schedules *", font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=8, pady=(18, 5))
+        ctk.CTkLabel(body, text="Class Schedules *", font=("Segoe UI", 14, "bold")).pack(anchor="w", padx=8, pady=(10, 4))
         ctk.CTkLabel(body, text="Every schedule requires a day, start time, end time, and room.",
                      text_color=("#6E6879", "#AAB6C8")).pack(anchor="w", padx=8, pady=(0, 8))
         schedule_box = ctk.CTkFrame(body, fg_color="transparent")
@@ -238,10 +238,10 @@ def render_course_page(context):
             if end: end_entry.insert(0, end)
             if room: room_entry.insert(0, room)
             for widget in (day_menu, start_entry, end_entry, room_entry):
-                widget.pack(side="left", padx=4, pady=8)
+                widget.pack(side="left", padx=4, pady=5)
             row_data = (row, day_menu, start_entry, end_entry, room_entry)
             button(row, "Remove", lambda data=row_data: remove_schedule(data), 72,
-                   fg_color=("#C77B8B", "#A94F59"), hover_color=("#B3677A", "#8F3E48")).pack(side="left", padx=4, pady=8)
+                   fg_color=("#C77B8B", "#A94F59"), hover_color=("#B3677A", "#8F3E48")).pack(side="left", padx=4, pady=5)
             schedule_rows.append(row_data)
 
         if is_edit:
@@ -318,7 +318,7 @@ def render_course_page(context):
                 refresh()
 
         footer = ctk.CTkFrame(form_win, fg_color="transparent")
-        footer.pack(fill="x", padx=18, pady=(4, 16))
+        footer.pack(fill="x", padx=18, pady=(4, 10))
         button(footer, "Save Changes" if is_edit else "Save Course", save_course_action, 140).pack(side="right", padx=(6, 0))
         button(footer, "Cancel", cancel_form, 90, fg_color=("#8F89A6", "#475569"),
                hover_color=("#7B7592", "#59687D")).pack(side="right")
@@ -366,9 +366,9 @@ def render_course_page(context):
         hero.pack(fill="x", padx=8, pady=(7, 12))
         hero_content = ctk.CTkFrame(hero, fg_color="transparent")
         hero_content.pack(fill="x", padx=16, pady=13)
-        ctk.CTkLabel(hero_content, text=course["course_name"], font=("Segoe UI", 22, "bold"),
+        ctk.CTkLabel(hero_content, text=course["course_name"], font=("Segoe UI", 24, "bold"),
                      text_color="#3F3A4A", anchor="w", wraplength=590).pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(hero_content, text=f'{course["priority"]} Priority', font=("Segoe UI", 10, "bold"),
+        ctk.CTkLabel(hero_content, text=f'{course["priority"]} Priority', font=("Segoe UI", 12, "bold"),
                      fg_color=priority_bg, text_color=priority_fg, corner_radius=8).pack(side="right", padx=(10, 0), ipadx=10, ipady=6)
 
         # Four compact information tiles make the overview feel balanced and easy to scan.
@@ -385,14 +385,14 @@ def render_course_page(context):
         for col, (label, value) in enumerate(info_items):
             tile = ctk.CTkFrame(info_grid, corner_radius=11, fg_color="#FFFFFF", border_width=1, border_color="#DDD9E5")
             tile.grid(row=0, column=col, sticky="nsew", padx=4)
-            ctk.CTkLabel(tile, text=label, font=("Segoe UI", 8, "bold"), text_color="#6E6879").pack(anchor="w", padx=10, pady=(9, 2))
-            ctk.CTkLabel(tile, text=value, font=("Segoe UI", 11, "bold"), text_color="#3F3A4A",
+            ctk.CTkLabel(tile, text=label, font=("Segoe UI", 12, "bold"), text_color="#6E6879").pack(anchor="w", padx=10, pady=(9, 2))
+            ctk.CTkLabel(tile, text=value, font=("Segoe UI", 14, "bold"), text_color="#3F3A4A",
                          anchor="w", wraplength=150).pack(anchor="w", padx=10, pady=(0, 10))
 
         # Schedule section uses individual compact cards so day, time, and room are visually grouped.
         schedule_heading = ctk.CTkFrame(overview_body, fg_color="transparent")
         schedule_heading.pack(fill="x", padx=10, pady=(0, 5))
-        ctk.CTkLabel(schedule_heading, text="Class Schedule", font=("Segoe UI", 14, "bold"),
+        ctk.CTkLabel(schedule_heading, text="Class Schedule", font=("Segoe UI", 17, "bold"),
                      text_color="#3F3A4A").pack(side="left")
         schedules_frame = ctk.CTkFrame(overview_body, fg_color="transparent")
         schedules_frame.pack(fill="x", padx=6, pady=(0, 8))
@@ -402,12 +402,12 @@ def render_course_page(context):
                 schedule_card = ctk.CTkFrame(schedules_frame, corner_radius=10, fg_color="#FFFFFF",
                                              border_width=1, border_color="#DDD9E5")
                 schedule_card.pack(fill="x", padx=3, pady=3)
-                ctk.CTkLabel(schedule_card, text=schedule["day"], width=105, anchor="w",
-                             font=("Segoe UI", 11, "bold"), text_color="#7A3F52").pack(side="left", padx=(12, 5), pady=9)
+                ctk.CTkLabel(schedule_card, text=schedule["day"], width=120, anchor="w",
+                             font=("Segoe UI", 14, "bold"), text_color="#7A3F52").pack(side="left", padx=(12, 5), pady=9)
                 ctk.CTkLabel(schedule_card, text=f'{schedule["start_time"]} – {schedule["end_time"]}',
-                             anchor="w", font=("Segoe UI", 11, "bold"), text_color="#3F3A4A").pack(side="left", padx=8, pady=9)
+                             anchor="w", font=("Segoe UI", 14, "bold"), text_color="#3F3A4A").pack(side="left", padx=8, pady=9)
                 ctk.CTkLabel(schedule_card, text=f'Room  {schedule["room"] or "-"}',
-                             anchor="e", font=("Segoe UI", 10), text_color="#6E6879").pack(side="right", padx=12, pady=9)
+                             anchor="e", font=("Segoe UI", 13), text_color="#6E6879").pack(side="right", padx=12, pady=9)
         else:
             ctk.CTkLabel(schedules_frame, text="No schedule", text_color="#6E6879").pack(anchor="w", padx=12, pady=8)
 
@@ -500,8 +500,15 @@ def render_course_page(context):
             if not tasks:
                 ctk.CTkLabel(task_list, text="No tasks yet. Add your first task!", text_color=("#6E6879", "#AAB6C8")).pack(anchor="w", padx=12, pady=16)
             for task in tasks:
-                line = ctk.CTkFrame(task_list, corner_radius=10)
+                completed = task["status"] == "Completed"
+                accent = "#A2C99D" if completed else "#C984A0"
+                line = ctk.CTkFrame(task_list, corner_radius=12,
+                                    fg_color=("#FFFFFF", "#182437"), border_width=1,
+                                    border_color=("#DDD9E5", "#334155"))
                 line.pack(fill="x", padx=3, pady=5)
+                # Bottom accent is decorative; all original task callbacks stay intact.
+                ctk.CTkFrame(line, height=3, corner_radius=2, fg_color=accent).pack(
+                    side="bottom", fill="x", padx=12, pady=(0, 4))
                 main = ctk.CTkFrame(line, fg_color="transparent")
                 main.pack(side="left", fill="x", expand=True, padx=10, pady=8)
                 ctk.CTkLabel(main, text=task["title"], font=("Segoe UI", 13, "bold"), anchor="w").pack(anchor="w")
@@ -557,7 +564,7 @@ def render_course_page(context):
         ctk.CTkLabel(summary_frame, text="Attendance Summary", font=("Segoe UI", 13, "bold")).pack(anchor="w", padx=12, pady=(9, 4))
         counts = ctk.CTkFrame(summary_frame, fg_color="transparent")
         counts.pack(fill="x", padx=8, pady=(0, 8))
-        for heading, count in (("Total Hadir", summary["present"]), ("Total Tidak Hadir", summary["absent"])):
+        for heading, count in (("Total Present", summary["present"]), ("Total Absent", summary["absent"])):
             tile = ctk.CTkFrame(counts, corner_radius=8)
             tile.pack(side="left", fill="x", expand=True, padx=4)
             ctk.CTkLabel(tile, text=str(count), font=("Segoe UI", 22, "bold")).pack(pady=(8, 0))
@@ -581,11 +588,11 @@ def render_course_page(context):
             record = db.get_attendance_record(course_id, meeting["date"])
             raw_status = record["status"] if record else "Unconfirmed"
             if raw_status in ("Present", "Hadir"):
-                display_status = "Hadir"
+                display_status = "Present"
             elif raw_status in ("Absent", "Absen", "Tidak Hadir"):
-                display_status = "Tidak Hadir"
+                display_status = "Absent"
             else:
-                display_status = "Belum Dikonfirmasi"
+                display_status = "Unverified"
             meeting_number = (record["meeting_number"] if record and record.get("meeting_number") else meeting_index)
             line = ctk.CTkFrame(history, corner_radius=8)
             line.pack(fill="x", padx=3, pady=3)
