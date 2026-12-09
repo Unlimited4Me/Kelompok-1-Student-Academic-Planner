@@ -430,7 +430,7 @@ def build_event_page(
                 compact = description_text.replace("\n", " ").strip()
                 is_long = len(compact) > 150
                 preview = compact[:150].rstrip() + "…" if is_long else compact
-                desc_label = ctk.CTkLabel(description_area, text=preview, font=("Segoe UI", 11), anchor="w", justify="left", wraplength=850)
+                desc_label = ctk.CTkLabel(description_area, text=preview, font=("Segoe UI", 14), anchor="w", justify="left", wraplength=640)
                 desc_label.pack(anchor="w")
                 if is_long:
                     expanded = {"value": False}
@@ -442,11 +442,11 @@ def build_event_page(
                     def toggle_description(label=desc_label, text=description_text, state=expanded, btn=view_button):
                         state["value"] = not state["value"]
                         if state["value"]:
-                            label.configure(text=text, wraplength=850)
+                            label.configure(text=text, wraplength=640)
                             btn.configure(text="View Less")
                         else:
                             short = text.replace("\n", " ").strip()
-                            label.configure(text=(short[:150].rstrip() + "…") if len(short) > 150 else short, wraplength=850)
+                            label.configure(text=(short[:150].rstrip() + "…") if len(short) > 150 else short, wraplength=640)
                             btn.configure(text="View All")
                     view_button.configure(command=toggle_description)
                     view_button.pack(anchor="w", pady=(0, 1))
@@ -460,12 +460,12 @@ def build_event_page(
                     status_text = "Past"
                     status_key = "Past"
                 elif start_dt <= now <= end_dt:
-                    status_text = "Event sedang berlangsung"
+                    status_text = "Event in progress"
                     status_key = "On Going"
                 else:
                     delta = start_dt - now
                     days, rem = delta.days, delta.seconds
-                    status_text = f"Dimulai dalam {days} hari, {rem // 3600} jam, {(rem % 3600) // 60} menit"
+                    status_text = f"Starts in {days}d {rem // 3600}h {(rem % 3600) // 60}m"
                     status_key = "Upcoming"
             except (ValueError, TypeError):
                 status_text = "Past" if past else "Countdown unavailable"
@@ -475,11 +475,11 @@ def build_event_page(
             if description_text:
                 description_area.pack(fill="x", anchor="w", pady=(1, 3))
             if past:
-                tag_text, tag_color, tag_fg = "P Event", "#CBC7D6", "#4F4A6A"
+                tag_text, tag_color, tag_fg = "Past Event", "#CBC7D6", "#4F4A6A"
             elif e.get("category") == "Official":
-                tag_text, tag_color, tag_fg = "O Event", "#F2DDBF", "#7F5A1E"
+                tag_text, tag_color, tag_fg = "Official Event", "#F2DDBF", "#7F5A1E"
             else:
-                tag_text, tag_color, tag_fg = "P Event", "#D4EBD1", "#3F6B3A"
+                tag_text, tag_color, tag_fg = "Personal Event", "#D4EBD1", "#3F6B3A"
             ctk.CTkLabel(info, text=tag_text, corner_radius=10, fg_color=tag_color, text_color=tag_fg, width=230, height=22, font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(1, 0))
             actions = ctk.CTkFrame(row, fg_color="transparent")
             actions.pack(side="right", padx=12, pady=10)
