@@ -36,7 +36,12 @@ def card(parent, title_text=None):
     )
 
 
-def scroll_page():
+def scroll_page(fixed=False):
+    """Return a fixed page for modules that manage their own scrolling."""
+    if fixed:
+        frame = ctk.CTkFrame(content, fg_color="transparent")
+        frame.pack(fill="both", expand=True, padx=18, pady=8)
+        return frame
     return ui.create_scroll_page(content)
 
 
@@ -154,6 +159,42 @@ def page_events():
     )
 
 
+def _navigation_icon(kind):
+    """Draw consistent sidebar line icons using existing Pillow dependency."""
+    image = Image.new("RGBA", (72, 72), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    color, width = "#526174", 4
+    if kind == "dashboard":
+        for x in (9, 39):
+            for y in (9, 39):
+                draw.rounded_rectangle((x, y, x+24, y+24), radius=4, outline=color, width=width)
+    elif kind == "courses":
+        draw.line([(36, 18), (29, 12), (9, 12), (9, 57), (28, 57), (36, 63), (44, 57), (63, 57), (63, 12), (43, 12), (36, 18), (36, 63)], fill=color, width=width, joint="curve")
+        for y in (26, 36, 46):
+            draw.line((15,y,28,y), fill=color, width=3)
+            draw.line((44,y,57,y), fill=color, width=3)
+    elif kind == "tasks":
+        draw.rounded_rectangle((12, 13, 60, 64), radius=6, outline=color, width=width)
+        draw.rounded_rectangle((24, 7, 48, 20), radius=4, fill=color)
+        for y in (31, 47):
+            draw.line([(19,y),(23,y+4),(30,y-5)], fill=color, width=3, joint="curve")
+            draw.line((36,y,53,y), fill=color, width=3)
+    elif kind in ("schedule", "events"):
+        draw.rounded_rectangle((8, 14, 64, 64), radius=6, outline=color, width=width)
+        draw.line((8,28,64,28), fill=color, width=width)
+        for x in (22,50): draw.line((x,7,x,21), fill=color, width=width)
+        if kind == "schedule":
+            for x in (22,36,50):
+                for y in (39,51): draw.ellipse((x-2,y-2,x+2,y+2), fill=color)
+        else:
+            draw.ellipse((25,34,49,58), outline=color, width=3)
+            draw.line([(37,39),(37,46),(43,49)], fill=color, width=3, joint="curve")
+    else:  # Attendance: confirmation check.
+        draw.ellipse((8,8,64,64), outline=color, width=width)
+        draw.line([(21,36),(31,46),(51,25)], fill=color, width=5, joint="curve")
+    return ctk.CTkImage(light_image=image, dark_image=image, size=(19, 19))
+
+
 def show_page(name):
     if name not in PAGE_FUNCTIONS:
         return
@@ -166,7 +207,8 @@ def show_page(name):
 
     for nav_name, nav_button in nav_buttons.items():
         nav_button.configure(
-            text=f"{NAV_ICONS[nav_name]}    {nav_name}",
+            text=nav_name,
+            image=NAV_ICONS[nav_name],
             fg_color=(
                 "#d4c8ed"
                 if nav_name == active_menu
@@ -245,8 +287,8 @@ def create_app():
     ctk.CTkLabel(
         sidebar,
         text="Student Planner",
-        font=("Segoe UI", 17, "bold"),
-        text_color="#724F7B"
+        font=("Segoe UI", 22, "bold"),
+        text_color="#56365F"
     ).pack(
         anchor="w",
         padx=18,
@@ -255,9 +297,9 @@ def create_app():
 
     ctk.CTkLabel(
         sidebar,
-        text="YOUR ACADEMIC WORKSPACE",
-        font=("Segoe UI", 11),
-        text_color="#9C6998"
+        text="Your Academic Workspace",
+        font=("Segoe UI", 13),
+        text_color="#72546F"
     ).pack(
         anchor="w",
         padx=18,
@@ -267,8 +309,8 @@ def create_app():
     ctk.CTkLabel(
         sidebar,
         text="WORKSPACE",
-        font=("Segoe UI", 9, "bold"),
-        text_color=("#7A8493", "#64748B")
+        font=("Segoe UI", 12, "bold"),
+        text_color=("#596579", "#CBD5E1")
     ).pack(
         anchor="w",
         padx=18,
@@ -297,12 +339,12 @@ def create_app():
 
 
     NAV_ICONS = {
-        "Dashboard": "▣",
-        "Course Management": "▤",
-        "Event and Task Manager": "◷",
-        "Schedule": "▦",
-        "Attendance Management": "◉",
-        "Event Management": "▧",
+        "Dashboard": _navigation_icon("dashboard"),
+        "Course Management": _navigation_icon("courses"),
+        "Event and Task Manager": _navigation_icon("tasks"),
+        "Schedule": _navigation_icon("schedule"),
+        "Attendance Management": _navigation_icon("attendance"),
+        "Event Management": _navigation_icon("events"),
     }
 
 
@@ -337,11 +379,13 @@ def create_app():
     # ==================================================
 
     for name in MENU:
-        label = f"{NAV_ICONS[name]}    {name}"
+        label = name
 
         nav_button = ctk.CTkButton(
             sidebar,
             text=label,
+            image=NAV_ICONS[name],
+            compound="left",
             command=lambda n=name: show_page(n),
             anchor="w",
             height=48,
