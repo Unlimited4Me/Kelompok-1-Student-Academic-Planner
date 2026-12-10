@@ -450,6 +450,78 @@ def _attendance_subpage_header(parent, heading, subtitle, show_page, style):
     label(row, subtitle, 10, color=muted, anchor='w', justify='left').pack(side='left', fill='x', expand=True, padx=(0, 8))
 
 
+def _attendance_viewport(parent, background, horizontal=False, always_scroll=False):
+    """Scrollable content area, not a scrolling page. Hide unused scrollbars."""
+    host = tk.Frame(parent, bg=background)
+    host.pack(fill="both", expand=True, padx=6, pady=(0, 6))
+    host.grid_rowconfigure(0, weight=1)
+    host.grid_columnconfigure(0, weight=1)
+    canvas = tk.Canvas(host, bg=background, highlightthickness=0, width=1, height=1)
+    canvas.grid(row=0, column=0, sticky="nsew")
+    vbar = tk.Scrollbar(host, orient="vertical", command=canvas.yview)
+    hbar = tk.Scrollbar(host, orient="horizontal", command=canvas.xview)
+    canvas.configure(yscrollcommand=vbar.set, xscrollcommand=hbar.set)
+    inner = tk.Frame(canvas, bg=background)
+    window = canvas.create_window(0, 0, anchor="nw", window=inner)
+    pending = {"id": None}
+
+    def sync():
+        pending["id"] = None
+        if not canvas.winfo_exists():
+            return
+        width = canvas.winfo_width()
+        height = canvas.winfo_height()
+        required_w = inner.winfo_reqwidth()
+        required_h = inner.winfo_reqheight()
+        canvas.itemconfigure(window, width=max(width, required_w) if horizontal else width,
+                             height=max(height, required_h))
+        canvas.configure(scrollregion=(0, 0, max(width, required_w) if horizontal else width,
+                                       max(height, required_h)))
+        # Account for space already occupied by a scrollbar to avoid oscillation.
+        available_h = height + (hbar.winfo_height() if hbar.winfo_ismapped() else 0)
+        available_w = width + (vbar.winfo_width() if vbar.winfo_ismapped() else 0)
+        need_h = horizontal and (always_scroll or required_w > available_w)
+        need_v = always_scroll or required_h > available_h - (hbar.winfo_reqheight() if need_h else 0)
+        if horizontal and required_w > available_w - (vbar.winfo_reqwidth() if need_v else 0):
+            need_h = True
+        need_v = need_v or required_h > available_h - (hbar.winfo_reqheight() if need_h else 0)
+        if need_v:
+            vbar.grid(row=0, column=1, sticky="ns")
+        else:
+            vbar.grid_remove(); canvas.yview_moveto(0)
+        if need_h:
+            hbar.grid(row=1, column=0, sticky="ew")
+        else:
+            hbar.grid_remove(); canvas.xview_moveto(0)
+
+    def request_sync(event=None):
+        if pending["id"] is None:
+            pending["id"] = canvas.after_idle(sync)
+
+    def cancel(event):
+        if event.widget is canvas and pending["id"] is not None:
+            canvas.after_cancel(pending["id"])
+            pending["id"] = None
+
+    inner.bind("<Configure>", request_sync)
+    canvas.bind("<Configure>", request_sync)
+    canvas.bind("<Destroy>", cancel)
+    inner._refresh_viewport = request_sync
+    request_sync()
+    return inner
+
+
+def _history_status_summary(statuses):
+    """Group repeated session labels without discarding their multiplicity."""
+    if not statuses:
+        return "No class"
+    counts = {}
+    for status in statuses:
+        counts[status] = counts.get(status, 0) + 1
+    return "\n".join(f"{status} ×{count}" if count > 1 else status
+                     for status, count in counts.items())
+
+
 def page_attendance_log(dependencies):
     """Read-only attendance history, displayed as Course x Week matrix."""
     db = dependencies["db"]
@@ -459,8 +531,7 @@ def page_attendance_log(dependencies):
     show_page = dependencies["show_page"]
     datetime_class = dependencies["datetime"]
 
-    p = scroll_page()
-    widen_scrollbar(p)
+    p = scroll_page(fixed=True)
     style = _attendance_navigation_style(ctk)
     heading = tk.Frame(p, bg=style[1])
     heading.pack(fill='x', padx=4, pady=4)
@@ -479,11 +550,11 @@ def page_attendance_log(dependencies):
     )
     summary_title.pack(anchor="w", padx=10, pady=(8, 3))
     summary_scroll = ctk.CTkScrollableFrame(
-        p, orientation="horizontal", height=150,
+        p, orientation="horizontal", height=112,
         fg_color="transparent"
     )
     widen_scrollbar(summary_scroll, True)
-    summary_scroll.pack(fill="x", padx=5, pady=(0, 12))
+    summary_scroll.pack(fill="x", padx=5, pady=(0, 5))
 
     for course in courses:
         course_meetings = [m for m in meetings if m["course_id"] == course["course_id"]]
@@ -496,49 +567,36 @@ def page_attendance_log(dependencies):
         present = sum(1 for r in course_records if r["status"] in ("Present", "Hadir"))
         absent = sum(1 for r in course_records if r["status"] in ("Absent", "Tidak Hadir"))
         b = ctk.CTkFrame(
-            summary_scroll, width=235, height=126, corner_radius=14,
+            summary_scroll, width=235, height=104, corner_radius=14,
             border_width=1, border_color=("#DDD9E5", "#334155"),
-            fg_color=("#FFFFFF", "#182437")
+            fg_color=("#F8F1F7", "#182437")
         )
         b.pack(side="left", padx=6, pady=5)
         b.pack_propagate(False)
+        ctk.CTkFrame(b, height=4, corner_radius=2, fg_color="#D4C8ED").pack(side="bottom", fill="x", padx=10, pady=(0, 4))
         ctk.CTkLabel(
             b, text=course["course_name"], font=("Segoe UI", 14, "bold"),
             wraplength=205, justify="left"
-        ).pack(anchor="w", padx=13, pady=(12, 8))
+        ).pack(anchor="w", padx=13, pady=(6, 2))
         ctk.CTkLabel(
-            b, text=f"Hadir   {present}", font=("Segoe UI", 11, "bold"),
+            b, text=f"Present   {present}", font=("Segoe UI", 13, "bold"), height=18,
             text_color=_HADIR_COLOR
         ).pack(anchor="w", padx=13, pady=1)
         ctk.CTkLabel(
-            b, text=f"Tidak Hadir   {absent}", font=("Segoe UI", 11, "bold"),
+            b, text=f"Absent   {absent}", font=("Segoe UI", 13, "bold"), height=18,
             text_color=_ABSEN_COLOR
-        ).pack(anchor="w", padx=13, pady=(1, 10))
+        ).pack(anchor="w", padx=13, pady=(1, 3))
 
     # Matrix table with both vertical and horizontal scrolling.
     table = card(p, "Attendance History")
-    table.pack(fill="both", expand=True, padx=5, pady=8)
+    table.pack(fill="both", expand=True, padx=5, pady=4)
     ctk.CTkLabel(
         table,
-        text="Attendance status is read-only on this page.",
-        font=("Segoe UI", 10), text_color=("#6E6879", "#AAB6C8")
+        text="Read-only history. Repeated session statuses are grouped by count.",
+        font=("Segoe UI", 13), text_color=("#6E6879", "#AAB6C8")
     ).pack(anchor="w", padx=14, pady=(0, 7))
 
-    horizontal = ctk.CTkScrollableFrame(
-        table, orientation="horizontal", height=430,
-        fg_color="transparent"
-    )
-    widen_scrollbar(horizontal, True)
-    horizontal.pack(fill="both", expand=True, padx=8, pady=(0, 8))
-    table_width = 320 + weeks * 164
-    vertical = ctk.CTkScrollableFrame(
-        horizontal, orientation="vertical", width=table_width,
-        height=405, fg_color="transparent"
-    )
-    widen_scrollbar(vertical)
-    vertical.pack(fill="both", expand=True)
-    matrix = ctk.CTkFrame(vertical, fg_color="transparent", width=table_width)
-    matrix.pack(fill="both", expand=True)
+    matrix = _attendance_viewport(table, style[2], horizontal=True, always_scroll=True)
     matrix.grid_columnconfigure(0, minsize=320, weight=0)
     for w in range(weeks):
         matrix.grid_columnconfigure(w + 1, minsize=164, weight=0)
@@ -548,13 +606,13 @@ def page_attendance_log(dependencies):
     header.grid(row=0, column=0, columnspan=weeks + 1, sticky="ew", pady=(0, 4))
     ctk.CTkLabel(
         header, text="Courses", width=310, anchor="w",
-        font=("Segoe UI", 15, "bold")
-    ).grid(row=0, column=0, sticky="w", padx=10, pady=9)
+        font=("Segoe UI", 14, "bold"), height=24
+    ).grid(row=0, column=0, sticky="w", padx=10, pady=4)
     for w in range(weeks):
         ctk.CTkLabel(
-            header, text=f"{w + 1}\nWeek", width=156,
-            font=("Segoe UI", 14, "bold"), justify="center"
-        ).grid(row=0, column=w + 1, padx=2, pady=6)
+            header, text=f"Week {w + 1}", width=156, height=24,
+            font=("Segoe UI", 13, "bold"), justify="center"
+        ).grid(row=0, column=w + 1, padx=2, pady=4)
 
     for course_index, course in enumerate(courses, start=1):
         row_bg = ("#FFFFFF", "#182437") if course_index % 2 else ("#F1F0F5", "#202E43")
@@ -562,8 +620,8 @@ def page_attendance_log(dependencies):
         row_frame.grid(row=course_index, column=0, columnspan=weeks + 1, sticky="ew", pady=1)
         ctk.CTkLabel(
             row_frame, text=course["course_name"], width=310,
-            anchor="w", font=("Segoe UI", 14), wraplength=300, justify="left"
-        ).grid(row=0, column=0, sticky="w", padx=10, pady=8)
+            anchor="w", font=("Segoe UI", 13), wraplength=300, justify="left", height=24
+        ).grid(row=0, column=0, sticky="w", padx=10, pady=3)
 
         course_meetings = [m for m in meetings if m["course_id"] == course["course_id"]]
         course_records = {
@@ -582,31 +640,30 @@ def page_attendance_log(dependencies):
             for meeting in weekly:
                 status = course_records.get(meeting["date"])
                 if status in ("Present", "Hadir"):
-                    status_labels.append("Hadir")
-                    status_color = _HADIR_COLOR
+                    status_labels.append("Present")
                 elif status in ("Absent", "Tidak Hadir"):
-                    status_labels.append("Tidak Hadir")
-                    status_color = _ABSEN_COLOR
+                    status_labels.append("Absent")
                 else:
                     try:
                         meeting_end = datetime_class.strptime(
                             meeting["date"] + " " + meeting["end_time"], "%Y-%m-%d %H:%M"
                         )
                         status_labels.append(
-                            "Belum dikonfirmasi" if meeting_end < datetime_class.now() else "Upcoming"
+                            "Unverified" if meeting_end <= datetime_class.now() else "Upcoming"
                         )
                     except (ValueError, TypeError):
-                        status_labels.append("Belum dikonfirmasi")
-            display = "\n".join(status_labels) if status_labels else "Tidak ada kelas"
-            if "Tidak Hadir" in status_labels:
+                        status_labels.append("Unverified")
+            display = _history_status_summary(status_labels)
+            if "Absent" in status_labels:
                 status_color = _ABSEN_COLOR
-            elif status_labels and all(x == "Hadir" for x in status_labels):
+            elif status_labels and all(x == "Present" for x in status_labels):
                 status_color = _HADIR_COLOR
             ctk.CTkLabel(
                 row_frame, text=display, width=156, wraplength=148,
-                font=("Segoe UI", 14), text_color=status_color,
+                font=("Segoe UI", 13), text_color=status_color, height=24,
                 justify="center"
-            ).grid(row=0, column=w + 1, padx=2, pady=5)
+            ).grid(row=0, column=w + 1, padx=2, pady=3)
+    matrix._refresh_viewport()
 
 # Weekly Attendance helpers: kept independent of Tk for regression tests.
 _WA_DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
@@ -662,16 +719,21 @@ def _wa_status(meeting, record, now, group):
     return 'Unverified' if now >= due else 'Upcoming'
 
 
+def _wa_slot_start(minute):
+    """Group exact start times into a regular 40-minute display interval."""
+    return (minute // 40) * 40
+
+
 def _wa_slots(meetings):
-    starts = {_wa_minutes(m['start_time']) for m in meetings}
-    ends = {_wa_minutes(m['end_time']) for m in meetings}
-    starts.discard(None); ends.discard(None)
-    lo = min({1080} | starts)
-    hi = max({1320} | ends)
-    # Preserve the workbook's 18:00, 18:40, ... grid, and insert exact
-    # off-grid starts. A card is a start-slot item, not a duration bar.
-    base = {1080 + 40 * k for k in range(-27, 10) if lo <= 1080 + 40*k <= hi}
-    return sorted(base | starts | {lo, hi})
+    starts = [_wa_minutes(m['start_time']) for m in meetings]
+    ends = [_wa_minutes(m['end_time']) for m in meetings]
+    starts = [v for v in starts if v is not None]
+    ends = [v for v in ends if v is not None]
+    lo = _wa_slot_start(min([1080] + starts))
+    hi = max([1320] + ends + [v + 1 for v in starts])
+    hi = ((hi + 39) // 40) * 40
+    # Last value is an end boundary, not a class row.
+    return list(range(lo, hi + 1, 40))
 
 
 def page_weekly_attendance(dependencies):
@@ -682,7 +744,7 @@ def page_weekly_attendance(dependencies):
     date_class = dependencies['date']
     show_page = dependencies['show_page']
     start, end = semester_bounds(dependencies)
-    p = dependencies['scroll_page']()
+    p = dependencies['scroll_page'](fixed=True)
     # Native Tk controls inside the existing CTk scroll page: no extra packages.
     style = _attendance_navigation_style(ctk)
     dark, bg, panel, line, fg, muted, header, inactive, today_bg, label, btn = style
@@ -698,7 +760,7 @@ def page_weekly_attendance(dependencies):
         d, l, accent, text = palettes[status]
         return (d if dark else l), ('#FFFFFF' if dark else '#3F3A4A'), accent, text
     root = tk.Frame(p, bg=bg)
-    root.pack(fill='x', expand=False, padx=4, pady=4)
+    root.pack(fill='both', expand=True, padx=4, pady=4)
     _attendance_subpage_header(root, 'Weekly Attendance',
         'Review your weekly classes and confirm attendance after class ends.', show_page, style)
     if end < start:
@@ -706,14 +768,14 @@ def page_weekly_attendance(dependencies):
         return
     target = dependencies.pop('weekly_target_date', date_class.today())
     state = {'week': _wa_week(target, start, end), 'timer': None, 'signature': None, 'dialog': None}
-    legend = tk.Frame(root, bg=bg); legend.pack(fill='x', pady=(0, 8))
+    legend = tk.Frame(root, bg=bg); legend.pack(fill='x', pady=(0, 5))
     for status in ('Present', 'Absent', 'Unverified', 'Upcoming'):
         _, _, accent, text = palette(status)
         label(legend, text.title(), 9, True, '#3F3A4A', accent, padx=8, pady=3).pack(side='left', padx=(0, 5))
-    label(legend, 'Select Unverified to confirm', 9, color=muted).pack(side='right')
+    label(legend, '40-minute start slots  •  Select Unverified to confirm', 9, color=muted).pack(side='right')
     notice = label(root, '', 10, color=muted, anchor='w', justify='left')
     notice.pack(fill='x', pady=(0, 5))
-    nav = tk.Frame(root, bg=bg); nav.pack(fill='x', pady=(0, 8))
+    nav = tk.Frame(root, bg=bg); nav.pack(fill='x', pady=(0, 5))
     period = label(nav, size=12, bold=True, anchor='w')
     def move(delta):
         candidate = state['week'] + timedelta(days=7*delta)
@@ -725,7 +787,10 @@ def page_weekly_attendance(dependencies):
     btn(nav, 'Go To Today', go_today, True).pack(side='right', padx=3)
     prev = btn(nav, '‹ Previous Week', lambda: move(-1)); prev.pack(side='right', padx=3)
     period.pack(side='left', fill='x', expand=True, padx=(0, 8))
-    board = tk.Frame(root, bg=line, bd=0); board.pack(fill='x', expand=False)
+    # This is a start-slot table, not a duration-proportional timeline.
+    grid_line = '#334155' if dark else '#EBE8EF'
+    ruler_bg = '#26364D' if dark else '#EFEDF3'
+    board = _attendance_viewport(root, grid_line, horizontal=True)
     def key(m): return m['course_id'], m['date']
     def snapshot():
         meetings, invalid = _wa_meetings(state['week'], start, end, dependencies)
@@ -793,21 +858,22 @@ def page_weekly_attendance(dependencies):
         if any(len(g)>1 for g in groups.values()): warnings.append('Same course + date shares one attendance record.')
         if not start <= date_class.today() <= end: warnings.append('Today is outside the semester; Go To Today opens the nearest academic week.')
         notice.configure(text='  •  '.join(warnings) if warnings else 'Confirmed attendance is locked. Upcoming classes cannot be confirmed.')
-        for row in range(board.grid_size()[1]): board.grid_rowconfigure(row, minsize=0)
+        for row in range(board.grid_size()[1]): board.grid_rowconfigure(row, minsize=0, weight=0, uniform="")
         for child in board.winfo_children(): child.destroy()
-        board.grid_columnconfigure(0, weight=0, minsize=62)
-        for i in range(1,6): board.grid_columnconfigure(i, weight=1, uniform='weekday', minsize=100)
-        label(board, 'TIME', 10, True, background=header, pady=8).grid(row=0,column=0,sticky='nsew',padx=(1,0),pady=(1,0))
+        board.grid_columnconfigure(0, weight=0, minsize=66)
+        for i in range(1,6): board.grid_columnconfigure(i, weight=1, uniform='weekday', minsize=145)
+        label(board, 'TIME', 10, True, color=muted, background=ruler_bg, pady=5).grid(row=0,column=0,sticky='nsew',padx=(1,0),pady=(1,0))
+        # Equal-height 40-minute start slots; actual times remain on the cards.
         slots = _wa_slots(meetings)
         cards = {}
-        for m, s in zip(meetings, statuses): cards.setdefault((date.fromisoformat(m['date']).weekday(), _wa_minutes(m['start_time'])), []).append((m,s))
+        for m, s in zip(meetings, statuses): cards.setdefault((date.fromisoformat(m['date']).weekday(), _wa_slot_start(_wa_minutes(m['start_time']))), []).append((m,s))
         for i, day in enumerate(_WA_DAYS):
             d = ws + timedelta(days=i); in_sem = start <= d <= end
             day_bg = today_bg if d == date_class.today() and in_sem else header if in_sem else inactive
-            label(board, f'{day}\n{d:%d %b}' + ('  • Today' if d == date_class.today() and in_sem else ''), 10, True, background=day_bg, pady=5).grid(row=0,column=i+1,sticky='nsew',padx=(1,0),pady=(1,0))
-        for row, minute in enumerate(slots, 1):
-            board.grid_rowconfigure(row, minsize=70 if minute != slots[-1] else 42)
-            label(board, f'{minute//60:02d}:{minute%60:02d}', 10, True, color=muted, background=header, anchor='n', pady=8).grid(row=row,column=0,sticky='nsew',padx=(1,0),pady=(1,0))
+            label(board, f'{day}\n{d:%d %b}' + ('  • Today' if d == date_class.today() and in_sem else ''), 10, True, background=day_bg, pady=3).grid(row=0,column=i+1,sticky='nsew',padx=(1,0),pady=(1,0))
+        for row, minute in enumerate(slots[:-1], 1):
+            board.grid_rowconfigure(row, minsize=68, weight=1, uniform="time_slot")
+            label(board, f'{minute//60:02d}:{minute%60:02d}', 10, False, color=muted, background=ruler_bg, anchor='n', pady=3).grid(row=row,column=0,sticky='nsew',padx=(1,0),pady=(1,0))
             for i in range(5):
                 d = ws + timedelta(days=i); in_sem = start <= d <= end
                 cell = tk.Frame(board, bg=panel if in_sem else inactive)
@@ -817,20 +883,25 @@ def page_weekly_attendance(dependencies):
                 for m, status in cards.get((i, minute), []):
                     card_bg, card_fg, accent, status_text = palette(status)
                     tile = tk.Frame(cell,bg=card_bg,highlightthickness=1,highlightbackground=accent)
-                    tile.pack(fill='x', padx=3, pady=3)
+                    tile.pack(fill='both', expand=True, padx=2, pady=1)
                     strip = tk.Frame(tile,bg=accent,width=4); strip.pack(side='left',fill='y')
-                    inner = tk.Frame(tile,bg=card_bg); inner.pack(side='left',fill='both',expand=True,padx=5,pady=3)
-                    label(inner, f"{m['start_time']} – {m['end_time']}", 9, color=card_fg, background=card_bg, anchor='w').pack(fill='x')
-                    name = label(inner,m['course_name'],10,True,card_fg,card_bg,anchor='w',justify='left',wraplength=95)
-                    name.pack(fill='x')
-                    # Keep a stable wrap width: geometry-dependent wrapping can cause
-                    # Tk and CTkScrollableFrame to resize each other indefinitely.
-                    name.configure(wraplength=110)
+                    inner = tk.Frame(tile,bg=card_bg); inner.pack(side='left',fill='both',expand=True,padx=6,pady=2)
+                    inner.grid_columnconfigure(0, weight=1)
+                    inner.grid_rowconfigure(2, weight=1)
+                    tk.Label(inner, text=f"{m['start_time']} – {m['end_time']}", font=('Segoe UI',-12), fg=card_fg, bg=card_bg, anchor='w', padx=0, pady=0, bd=0).grid(row=0,column=0,sticky='ew')
+                    tk.Label(inner,text=m['course_name'],font=('Segoe UI',-13,'bold'),fg=card_fg,bg=card_bg,anchor='w',justify='left',wraplength=165,padx=0,pady=0,bd=0).grid(row=1,column=0,sticky='ew')
                     if status == 'Unverified':
-                        action = tk.Button(inner,text=status_text+'  ›',command=lambda m=m:open_confirm(m),font=('Segoe UI',8,'bold'),fg='#3F3A4A',bg=accent,activebackground=accent,activeforeground='#3F3A4A',relief='flat',bd=0,padx=4,pady=3,cursor='hand2')
-                        action.pack(anchor='w',pady=(3,0))
+                        action = tk.Button(inner,text=status_text+'  ›',command=lambda m=m:open_confirm(m),font=('Segoe UI',-13,'bold'),fg='#3F3A4A',bg=accent,activebackground='#DDB47B',activeforeground='#3F3A4A',relief='flat',bd=0,padx=8,pady=3,cursor='hand2',takefocus=True)
+                        action.grid(row=3,column=0,sticky='ew',pady=(2,0))
                     else:
-                        label(inner,status_text,8,True,'#3F3A4A',accent,padx=4,pady=2).pack(anchor='w',pady=(3,0))
+                        tk.Label(inner,text=status_text,font=('Segoe UI',-13,'bold'),fg='#3F3A4A',bg=accent,padx=8,pady=2,bd=0).grid(row=3,column=0,sticky='ew',pady=(2,0))
+        # End marker only: no artificial one-minute or trailing empty class row.
+        last = slots[-1]
+        row = len(slots)
+        label(board, f'{last//60:02d}:{last%60:02d}', 9, color=muted, background=ruler_bg, pady=1).grid(row=row,column=0,sticky='nsew',padx=(1,0),pady=(1,0))
+        for i in range(1,6):
+            tk.Frame(board, bg=grid_line, height=1).grid(row=row,column=i,sticky='nsew',padx=(1,0),pady=(1,0))
+        board._refresh_viewport()
     def tick():
         state['timer'] = None
         try:
